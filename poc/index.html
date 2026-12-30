@@ -85,6 +85,19 @@
     <p id="statsEmpty" class="note" data-i18n="settings.empty"></p>
     <dl id="stats"></dl>
   </details>
+  <section class="telemetry" aria-labelledby="telemetryTitle">
+    <h3 id="telemetryTitle" data-i18n="settings.telemetry"></h3>
+    <label class="check" for="telemetryEnabled">
+      <input id="telemetryEnabled" type="checkbox">
+      <span data-i18n="settings.telemetryEnable"></span>
+    </label>
+    <p class="note" data-i18n="settings.telemetryNote"></p>
+    <p id="telemetryStatus" class="note" role="status"></p>
+    <div class="row">
+      <button id="telemetryDownload" type="button" data-i18n="settings.telemetryDownload" disabled></button>
+      <button id="telemetryClear" type="button" data-i18n="settings.telemetryClear" disabled></button>
+    </div>
+  </section>
 </dialog>
 </body>
 </html>

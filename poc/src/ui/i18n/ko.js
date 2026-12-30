@@ -83,6 +83,14 @@ export default {
   "settings.diagnostics": "진단",
   "settings.empty": "듣기를 시작하면 측정값이 나옵니다",
 
+  "settings.telemetry": "조정 기록",
+  "settings.telemetryEnable": "조정 기록을 이 기기에 저장 (기본 꺼짐)",
+  "settings.telemetryNote":
+    "템포, 신뢰도, 실행 시간, 보정 값 같은 파생 수치만 저장합니다. 소리, 스펙트로그램, 장치 이름은 저장하지 않으며 어디로도 보내지 않습니다.",
+  "settings.telemetryCount": ({ n }) => `기록 ${n}건`,
+  "settings.telemetryDownload": "기록 JSON 내려받기",
+  "settings.telemetryClear": "기록 지우기",
+
   "error.insecure": "마이크는 https 주소나 localhost에서만 쓸 수 있습니다.",
   "error.unsupported": "이 브라우저는 마이크 분석을 지원하지 않습니다. 최신 Chrome이나 Edge로 열어 주세요.",
   "error.modelFile": "모델 파일을 받지 못했습니다. 연결을 확인하고 다시 불러와 주세요.",
@@ -113,6 +121,8 @@ export default {
   "value.model": ({ engine }) => `Beat This! small, ${engine}에서 실행`,
   "value.modelRun": ({ median, max }) => `가운데값 ${median} ms, 최대 ${max} ms (목표 500 ms 이내)`,
   "value.none": "없음",
+  "stat.interval": "분석 간격",
+  "value.interval": ({ seconds }) => `${seconds}초`,
   "value.notReported": "브라우저가 알려 주지 않음",
   "value.notFound": "이름으로는 찾지 못함",
 };

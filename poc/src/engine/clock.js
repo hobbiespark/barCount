@@ -1,32 +1,65 @@
-// Beat clock. Nudges tempo and phase with the estimate that arrives every 0.5 s and predicts the beats in between.
+// Beat clock. Nudges tempo and phase with each estimate and predicts the beats in between.
 // The screen and the voice read only this clock. All times are in seconds on the time axis of the input audio.
-// 박 시계. 0.5초마다 오는 추정값으로 템포와 위상을 조금씩 고치고, 그 사이의 박은 예측한다.
+// 박 시계. 추정값이 올 때마다 템포와 위상을 조금씩 고치고, 그 사이의 박은 예측한다.
 // 화면과 음성은 이 시계만 본다. 모든 시각은 초 단위이며 입력 소리의 시간축을 따른다.
 
 const BEATS = 4;
-const MIN_CONFIDENCE = 0.55;
+export const MIN_CONFIDENCE = 0.55;
 // Consecutive matching estimates needed to start counting.
 // 연속으로 맞아야 카운트를 시작하는 횟수
-const AGREE_TO_START = 2;
+export const AGREE_TO_START = 2;
 // Consecutive estimates that disagree with the clock before it moves to them.
 // 시계와 다른 추정이 이만큼 이어지면 옮겨 간다
-const AGREE_TO_JUMP = 4;
+export const AGREE_TO_JUMP = 4;
 // Consecutive double-tempo or half-tempo estimates before the clock follows them.
 // 두 배나 절반 템포라는 추정이 이만큼 이어지면 따른다
-const AGREE_TO_CHANGE_OCTAVE = 12;
+export const AGREE_TO_CHANGE_OCTAVE = 12;
+
+// --- Adaptive fast tracing / 적응형 빠른 추적 ---
+// Consecutive matching estimates after which the clock trusts its own count. The latch clears when the clock
+// starts again, jumps or changes tempo; a pending disagreement does not clear it, so a real change can be
+// confirmed by the shorter gates below.
+// 연속으로 일치한 추정이 이만큼 오면 시계가 자기 카운트를 믿는다. 시작·점프·템포 변경 때 풀린다.
+// 아직 확인 중인 불일치는 풀지 않으므로, 진짜 변경은 아래 짧은 기준으로 빨리 확인할 수 있다.
+export const SETTLE_AFTER = 6;
+// Only estimates at or above this score use the shorter gates. Lower confidence keeps the conservative gates,
+// so a drum break or a misread estimate cannot move the count by itself.
+// 이 점수 이상인 추정만 짧은 기준을 쓴다. 낮은 신뢰도에서는 보수적인 기준을 유지해,
+// 드럼 브레이크나 잘못 읽은 추정이 혼자 카운트를 옮기지 못한다.
+export const FAST_CONFIDENCE = 0.72;
+// Short gates after settling with high confidence: 2 votes instead of 4, 6 instead of 12.
+// At the 0.25 s fast cadence that is 0.5 s and 1.5 s (before: 2.0 s and 6.0 s at 0.5 s).
+// 안정화 후 높은 신뢰도일 때의 짧은 기준: 4번 대신 2번, 12번 대신 6번.
+// 0.25초 간격이면 0.5초·1.5초(이전: 0.5초 간격에서 2.0초·6.0초).
+export const AGREE_TO_JUMP_FAST = 2;
+export const AGREE_TO_CHANGE_OCTAVE_FAST = 6;
 // Seconds.
 // 초
 const LOST_AFTER = 8;
 
+// Transition events kept for the opt-in tuning log. Bounded so a caller that never drains cannot grow memory.
+// 옵트인 조정 기록으로 넘길 전환 이벤트. 받아 가지 않는 호출자가 있어도 메모리가 늘지 않게 상한을 둔다.
+const MAX_EVENTS = 64;
+
 const mod = (a, n) => ((a % n) + n) % n;
 const wrap = (x, period) => x - Math.round(x / period) * period;
+const round = (value, digits = 2) => (Number.isFinite(value) ? Math.round(value * 10 ** digits) / 10 ** digits : null);
 
 export class BeatClock {
-  constructor() {
+  /**
+   * @param {{adaptive?: boolean}} options adaptive=false keeps the conservative agreement gates.
+   *   adaptive=false면 보수적인 합의 기준을 그대로 쓴다.
+   */
+  constructor(options = {}) {
+    this.options = { adaptive: true, ...options };
+    this.events = [];
     this.reset();
   }
 
-  reset() {
+  reset(reason = "reset") {
+    // Only a clock that was counting has a run to end.
+    // 세고 있던 시계만 끝나는 구간이 있다.
+    const before = this.running && this.period > 0 ? { bpm: round(60 / this.period, 1), period: round(this.period, 4) } : null;
     this.running = false;
     this.period = 0;
     // Time of beat number anchorIndex.
@@ -49,7 +82,28 @@ export class BeatClock {
     this.halfShift = false;
     this.pending = null;
     this.octaveVotes = 0;
+    this.octaveHighVotes = 0;
+    this.goodVotes = 0;
+    // Whether the clock has settled and may use the shorter gates.
+    // 시계가 안정화되어 짧은 기준을 쓸 수 있는가
+    this.settled = false;
     this.lastGood = 0;
+    if (before) this.#emit("barcount.clock.reset", { reason, ...before });
+  }
+
+  /**
+   * Transition events since the last call, as { event, payload } pairs.
+   * 지난 호출 이후의 전환 이벤트. { event, payload } 쌍
+   */
+  drainEvents() {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  #emit(event, payload) {
+    this.events.push({ event, payload });
+    if (this.events.length > MAX_EVENTS) this.events.shift();
   }
 
   timeOf(index) {
@@ -68,13 +122,14 @@ export class BeatClock {
    */
   update(est, now) {
     if (!est || est.confidence < MIN_CONFIDENCE) {
-      if (this.running && now - this.lastGood > LOST_AFTER) this.reset();
+      if (this.running && now - this.lastGood > LOST_AFTER) this.reset("lost");
       return;
     }
     const time = est.time + (this.halfShift ? est.period / 2 : 0);
 
     if (!this.running) {
-      if (this.#agrees(est.period, time, AGREE_TO_START)) this.#start(est, time, now);
+      const vote = this.#vote(est.period, time, false);
+      if (vote.count >= AGREE_TO_START) this.#start(est, time, now);
       return;
     }
 
@@ -88,36 +143,53 @@ export class BeatClock {
     if (Math.abs(ratio - 1) < 0.08 && Math.abs(error) < 0.2 * this.period) {
       this.pending = null;
       this.lastGood = now;
+      // Settle after consecutive matching estimates.
+      // 일치하는 추정이 이어지면 안정화한다.
+      if (!this.settled && ++this.goodVotes >= SETTLE_AFTER) this.settled = true;
       this.#nudge(time, foldedPeriod, error);
       // For some songs the model alternates between two tempos, so switch only when the other one persists.
       // If the user has set beat 1 or the tempo, trust the current count and do not switch.
+      // After settling, high-confidence votes need half as many; low confidence keeps the full count.
       // 모델이 두 템포 사이를 오가는 곡이 있어, 오래 이어질 때만 옮긴다.
       // 사용자가 첫 박이나 템포를 정했으면 지금 세는 방식이 맞다고 보고 옮기지 않는다.
-      this.octaveVotes = octave === 0 || this.barLocked || this.tempoLocked ? 0 : this.octaveVotes + 1;
-      if (this.octaveVotes >= AGREE_TO_CHANGE_OCTAVE) this.#changeOctave(2 ** -octave, now);
+      // 안정화 뒤에는 신뢰도가 높은 표만 절반으로 센다. 신뢰도가 낮으면 원래 횟수를 다 채워야 한다.
+      const fast = this.options.adaptive && this.settled;
+      const high = est.confidence >= FAST_CONFIDENCE;
+      const locked = octave === 0 || this.barLocked || this.tempoLocked;
+      this.octaveVotes = locked ? 0 : this.octaveVotes + 1;
+      this.octaveHighVotes = locked || !high ? 0 : this.octaveHighVotes + 1;
+      const octaveReached =
+        this.octaveVotes >= AGREE_TO_CHANGE_OCTAVE || (fast && this.octaveHighVotes >= AGREE_TO_CHANGE_OCTAVE_FAST);
+      if (octaveReached) this.#changeOctave(2 ** -octave, now, "auto", est.confidence);
       this.#collectDownbeats(est);
       return;
     }
-    if (this.#agrees(est.period, time, AGREE_TO_JUMP)) {
+
+    // A disagreement breaks the consecutive run before the clock has settled.
+    // 안정화되기 전에는 어긋난 추정이 연속 일치 횟수를 끊는다.
+    if (!this.settled) this.goodVotes = 0;
+    const vote = this.#vote(est.period, time, est.confidence >= FAST_CONFIDENCE);
+    const need = this.options.adaptive && this.settled && vote.high ? AGREE_TO_JUMP_FAST : AGREE_TO_JUMP;
+    if (vote.count >= need) {
       // A different tempo means a different song, so drop the beat 1 and chorus position set for the previous one.
       // 템포 자체가 달라졌으면 다른 곡으로 보고, 앞 곡에 맞춘 첫 박과 코러스 위치를 버린다.
       if (Math.abs(ratio - 1) >= 0.08) {
-        this.reset();
+        this.reset("tempo");
         this.#start(est, time, now);
-      } else this.#jump(est, time, now);
-    } else if (now - this.lastGood > LOST_AFTER) this.reset();
+      } else this.#jump(est, time, now, est.confidence);
+    } else if (now - this.lastGood > LOST_AFTER) this.reset("lost");
   }
 
   /**
-   * Counts whether `need` consistent estimates have arrived in a row.
-   * 서로 이어지는 추정이 need번 연속으로 왔는지 센다.
+   * Adds one vote for `need` consistent estimates in a row. `high` is true only when every vote in the run is high confidence.
+   * need번 연속으로 맞는 추정을 센다. high는 이어진 표가 모두 높은 신뢰도일 때만 참이다.
    */
-  #agrees(period, time, need) {
+  #vote(period, time, high = false) {
     const p = this.pending;
     const same =
       p && Math.abs(period / p.period - 1) < 0.06 && Math.abs(wrap(time - p.time, period)) < 0.18 * period;
-    this.pending = { period, time, count: same ? p.count + 1 : 1 };
-    return this.pending.count >= need;
+    this.pending = { period, time, count: same ? p.count + 1 : 1, high: same ? p.high && high : high };
+    return this.pending;
   }
 
   #start(est, time, now) {
@@ -128,11 +200,20 @@ export class BeatClock {
     this.evidence = [0, 0, 0, 0];
     this.pending = null;
     this.lastGood = now;
+    this.goodVotes = 0;
+    this.settled = false;
+    this.octaveHighVotes = 0;
     this.#collectDownbeats(est);
     this.barStart = this.#bestPhase();
     // Start counting from 1 at the next bar.
     // 카운트는 다음에 오는 마디부터 1로 센다.
     while (this.timeOf(this.barStart) < now - this.period) this.barStart += BEATS;
+    this.#emit("barcount.clock.start", {
+      at: round(now, 2),
+      bpm: round(60 / this.period, 1),
+      period: round(this.period, 4),
+      confidence: round(est.confidence, 3),
+    });
   }
 
   #nudge(time, period, error) {
@@ -146,16 +227,20 @@ export class BeatClock {
    * Same tempo, but the beats have shifted a lot. Continue as close as possible to the current position.
    * 템포는 같은데 박의 자리가 크게 달라졌을 때. 지금 세던 자리에 가장 가깝게 이어 간다.
    */
-  #jump(est, time, now) {
+  #jump(est, time, now, confidence) {
+    const fromBpm = 60 / this.period;
     const oldPosition = this.indexAt(time) - this.barStart;
     const bar = Math.floor(oldPosition / BEATS);
     this.period = est.period / 2 ** Math.round(Math.log2(est.period / this.period));
     this.octaveVotes = 0;
+    this.octaveHighVotes = 0;
     this.anchorTime = time;
     this.anchorIndex = 0;
     this.pending = null;
     this.lastGood = now;
     this.evidence = [0, 0, 0, 0];
+    this.goodVotes = 0;
+    this.settled = false;
     this.barStart = -Math.round(oldPosition);
     this.#collectDownbeats(est);
     if (!this.barLocked) {
@@ -165,13 +250,24 @@ export class BeatClock {
       const start = -mod(-phase, BEATS);
       this.barStart = start - bar * BEATS;
     }
+    this.#emit("barcount.clock.jump", {
+      at: round(now, 2),
+      fromBpm: round(fromBpm, 1),
+      bpm: round(60 / this.period, 1),
+      period: round(this.period, 4),
+      confidence: round(confidence, 3),
+      barLocked: this.barLocked,
+    });
   }
 
   /**
    * Multiplies the tempo by factor. The first beat of the current bar and the bar number stay the same.
    * 템포를 factor배로 바꾼다. 지금 마디의 첫 박과 마디 번호는 그대로 둔다.
+   * source is "auto" for the octave vote and "user" when the user pressed ÷2 or ×2 (logged as a correction label instead).
+   * source가 "auto"면 자동 표에 따른 변경이고, "user"면 사용자가 ÷2·×2를 누른 것이다(이때는 보정 라벨로 따로 기록).
    */
-  #changeOctave(factor, time) {
+  #changeOctave(factor, time, source = "auto", confidence = null) {
+    const fromBpm = 60 / this.period;
     const bar = Math.floor((this.indexAt(time) - this.barStart) / BEATS);
     this.anchorTime = this.timeOf(this.barStart + bar * BEATS);
     this.anchorIndex = 0;
@@ -179,7 +275,20 @@ export class BeatClock {
     this.barStart = -bar * BEATS;
     this.pending = null;
     this.octaveVotes = 0;
+    this.octaveHighVotes = 0;
+    this.goodVotes = 0;
+    this.settled = false;
     this.evidence = [0, 0, 0, 0];
+    if (source === "auto") {
+      this.#emit("barcount.clock.octave_change", {
+        at: round(time, 2),
+        factor,
+        fromBpm: round(fromBpm, 1),
+        bpm: round(60 / this.period, 1),
+        period: round(this.period, 4),
+        confidence: confidence == null ? null : round(confidence, 3),
+      });
+    }
   }
 
   #collectDownbeats(est) {
@@ -284,7 +393,7 @@ export class BeatClock {
     if (!this.running) return;
     const bpm = this.bpm * factor;
     if (bpm < 40 || bpm > 400) return;
-    this.#changeOctave(factor, time);
+    this.#changeOctave(factor, time, "user");
     this.tempoLocked = true;
   }
 

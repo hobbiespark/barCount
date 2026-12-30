@@ -83,6 +83,14 @@ export default {
   "settings.diagnostics": "Diagnostics",
   "settings.empty": "Measurements appear once you start listening",
 
+  "settings.telemetry": "Tuning log",
+  "settings.telemetryEnable": "Save a tuning log on this device (off by default)",
+  "settings.telemetryNote":
+    "Stores only derived numbers such as tempo, confidence, timings and your corrections. No audio, spectrogram or device name is saved, and nothing is sent anywhere.",
+  "settings.telemetryCount": ({ n }) => (n === 1 ? "1 event stored" : `${n} events stored`),
+  "settings.telemetryDownload": "Download log (JSON)",
+  "settings.telemetryClear": "Clear log",
+
   "error.insecure": "The microphone works only on https addresses or localhost.",
   "error.unsupported": "This browser does not support microphone analysis. Open the page in a recent version of Chrome or Edge.",
   "error.modelFile": "Could not download the model file. Check your connection and reload.",
@@ -113,6 +121,8 @@ export default {
   "value.model": ({ engine }) => `Beat This! small, running on the ${engine}`,
   "value.modelRun": ({ median, max }) => `Median ${median} ms, max ${max} ms (target: within 500 ms)`,
   "value.none": "None",
+  "stat.interval": "Analysis interval",
+  "value.interval": ({ seconds }) => `${seconds} s`,
   "value.notReported": "Not reported by the browser",
   "value.notFound": "Not found by name",
 };
