@@ -20,17 +20,24 @@
 <p id="status" role="status">준비 중</p>
 <div class="wrap">
 <table>
-  <thead><tr><th>음원</th><th>BPM</th><th>찾은 BPM</th><th>카운트 시작</th><th>템포 맞음</th><th>박 맞음</th><th>첫 박 맞음 (자동)</th><th>고친 뒤 유지</th><th>모델 실행</th></tr></thead>
+  <thead><tr><th>음원</th><th>BPM</th><th>찾은 BPM</th><th>카운트 시작</th><th>템포 맞음</th><th>박 맞음</th><th>첫 박 맞음 (자동)</th><th>고친 뒤 유지</th><th>빠른 간격</th><th>모델 실행</th></tr></thead>
   <tbody id="rows"></tbody>
 </table>
 </div>
 <script type="module">
   // Add something like ?engine=cpu&window=6 to the address to test another device or listening window.
+  // Use ?adaptive=0 to compare with the regular 0.5 s cadence only.
   // 주소에 ?engine=cpu&window=6처럼 붙이면 실행 장치와 모델이 듣는 길이를 바꿔 시험한다.
+  // ?adaptive=0을 붙이면 기본 0.5초 간격만으로 비교한다.
+  // fastinterval and fastms change the fast cadence limits for the test only.
+  // fastinterval과 fastms는 시험에서만 빠른 간격의 기준을 바꾼다.
   const params = new URLSearchParams(location.search);
   const options = {};
   if (params.has("window")) options.windowSeconds = Number(params.get("window"));
   if (params.has("interval")) options.intervalSeconds = Number(params.get("interval"));
+  if (params.has("adaptive")) options.adaptive = params.get("adaptive") !== "0";
+  if (params.has("fastinterval")) options.fastIntervalSeconds = Number(params.get("fastinterval"));
+  if (params.has("fastms")) options.fastModelMs = Number(params.get("fastms"));
   const seconds = Number(params.get("seconds") ?? 24);
   const songs = [
     { name: "블루스 셔플", bpm: 80 },
@@ -57,7 +64,7 @@
       const r = data.result;
       window.results.songs.push(r);
       const row = document.getElementById("rows").insertRow();
-      const cells = [r.name, r.bpm, r.foundBpm, r.firstCount ? `${r.firstCount.toFixed(1)}초` : "못 함", percent(r.tempo), percent(r.beat), percent(r.bar), percent(r.held), `${Math.round(r.modelMs)} ms`];
+      const cells = [r.name, r.bpm, r.foundBpm, r.firstCount ? `${r.firstCount.toFixed(1)}초` : "못 함", percent(r.tempo), percent(r.beat), percent(r.bar), percent(r.held), percent(r.fast ?? 0), `${Math.round(r.modelMs)} ms`];
       cells.forEach((text, i) => {
         const cell = row.insertCell();
         cell.textContent = text;

@@ -88,6 +88,24 @@ http://localhost:8123/test/ 는 정답을 아는 합성 스윙 음원으로 엔�
 엔진이 망가지지 않았는지 보는 용도이며, 실제 음반의 정확도를 뜻하지는 않습니다.
 주소에 `?engine=cpu`를 붙이면 GPU 없이 돌립니다.
 
+### Unit tests / 단위 시험
+
+Node 18 or later runs the clock, tracker, tuning log and page-text checks without a browser or the model. It takes a few seconds.
+
+브라우저나 모델 없이 Node 18 이상으로 박 시계, 추적기, 조정 기록, 화면 문구를 시험합니다. 몇 초면 끝납니다.
+
+```powershell
+node poc/test/units.mjs
+```
+
+What it covers: the adaptive fast tracing (before and after settling, high and low confidence, slow devices, user locks) and the opt-in tuning log (off by default, ring buffer cap, JSON export, saved choice).
+
+확인하는 것: 적응형 빠른 추적(안정화 전후, 높은·낮은 신뢰도, 느린 기기, 사용자 잠금)과 옵트인 조정 기록(기본 꺼짐, 링 버퍼 상한, JSON 내보내기, 저장된 선택).
+
+To compare the engine test with and without the fast cadence, add `?adaptive=0` to the test address.
+
+전체 엔진 시험에서 빠른 간격을 켰을 때와 꼈을 때를 비교하려면 주소에 `?adaptive=0`을 붙입니다.
+
 http://localhost:8123/test/ui.html checks the Korean and English text and the song form positions. It finishes right away.
 
 http://localhost:8123/test/ui.html 은 한국어와 영어 문구, 곡의 구조 위치 계산을 확인합니다. 바로 끝납니다.

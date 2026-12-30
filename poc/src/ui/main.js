@@ -2,6 +2,7 @@ import { BeatClock } from "../engine/clock.js";
 import { FORMS, locate } from "../engine/form.js";
 import { SAMPLE_RATE } from "../engine/spectrogram.js";
 import { Microphone, listDevices, looksBluetooth, unsupportedReason } from "../io/microphone.js";
+import { TelemetryLog } from "../telemetry/logger.js";
 import { LOCALES, LOCALE_NAMES, initLocale, setLocale, t, translatePage } from "./i18n/index.js";
 
 const $ = (id) => document.getElementById(id);
@@ -9,9 +10,21 @@ const beatCells = [...$("beats").children];
 const correctionButtons = ["one", "formStart", "swap", "openAdjust", "back", "forward", "half", "slower", "faster", "auto"].map($);
 
 const clock = new BeatClock();
+// Off until the user turns it on in Settings. Nothing leaves the device.
+// 설정에서 켜기 전까지는 꺼져 있다. 기기 밖으로 나가는 것은 없다.
+const telemetry = new TelemetryLog();
 let form = FORMS.phrase8;
 const microphone = new Microphone();
 const worker = new Worker(new URL("../engine/worker.js", import.meta.url), { type: "module" });
+
+// At most one inference summary per second keeps the 2,000-event ring useful for longer.
+// 추론 요약은 1초에 최대 1건만 남겨 2,000건 링 버퍼를 더 오래 쓴다.
+const INFERENCE_LOG_INTERVAL_MS = 1000;
+let engineName = null;
+let lastEstimate = null;
+let lastModelMs = null;
+let lastIntervalSeconds = null;
+let lastInferenceLogAt = 0;
 
 // What the page is doing when it is not listening: loading, ready, requesting, error or unsupported.
 // 듣고 있지 않을 때 화면이 하는 일: loading, ready, requesting, error, unsupported
@@ -38,6 +51,141 @@ function currentState() {
 
 function setText(id, text) {
   if ($(id).textContent !== text) $(id).textContent = text;
+}
+
+// --- Opt-in tuning log ---
+// --- 옵트인 조정 기록 ---
+
+const round = (value, digits = 3) => (Number.isFinite(value) ? Math.round(value * 10 ** digits) / 10 ** digits : null);
+const formKey = () => $("form").value || "phrase8";
+
+/**
+ * Current automatic estimate in flat derived numbers. Used as the "estimated" side of a correction label.
+ * 보정 라벨의 "추정" 쪽에 쓰는 현재 자동 추정값. 평평한 파생 수치
+ */
+function snapshot() {
+  const count = clock.countAt(microphone.time);
+  return {
+    bpm: clock.running ? round(clock.bpm, 1) : null,
+    period: clock.running ? round(clock.period, 4) : null,
+    beat: count ? count.beat : null,
+    bar: count ? count.bar : null,
+    position: count ? count.bar * 4 + (count.beat - 1) : null,
+    barClarity: clock.running ? round(clock.barConfidence, 3) : null,
+    formSet: clock.formSet,
+    barLocked: clock.barLocked,
+    tempoLocked: clock.tempoLocked,
+    halfShift: clock.halfShift,
+  };
+}
+
+/**
+ * Logs the estimated value before a user correction and the corrected value after it, with their delta.
+ * 사용자 보정 전의 추정값과 보정 뒤의 값, 그 차이를 기록한다.
+ */
+function recordCorrection(event, kind, before, extra = {}) {
+  const after = snapshot();
+  const autoDelta = before.position != null && after.position != null ? after.position - before.position : null;
+  const deltaBeats = extra.deltaBeats ?? autoDelta;
+  telemetry.record(event, {
+    kind,
+    form: formKey(),
+    estimatedBpm: before.bpm,
+    correctedBpm: after.bpm,
+    deltaBpm: before.bpm != null && after.bpm != null ? round(after.bpm - before.bpm, 1) : null,
+    estimatedBeat: before.beat,
+    correctedBeat: after.beat,
+    estimatedBar: before.bar,
+    correctedBar: after.bar,
+    deltaBeats,
+    deltaMs: deltaBeats != null && before.period != null ? Math.round(deltaBeats * before.period * 1000) : null,
+    confidence: lastEstimate ? round(lastEstimate.confidence, 3) : null,
+    barClarity: after.barClarity,
+    modelMs: lastModelMs == null ? null : Math.round(lastModelMs),
+    intervalSeconds: lastIntervalSeconds,
+    ...extra,
+  });
+}
+
+/**
+ * Logs one inference summary. Only derived numbers (tempo, confidence, timings, level summary); no audio.
+ * 추론 요약 한 건. 파생 수치(템포, 신뢰도, 실행 시간, 음량 요약)만 담고 소리는 담지 않는다.
+ */
+function recordInference(data) {
+  const est = data.estimate;
+  let errorSec = null;
+  let octaveRatio = null;
+  if (clock.running) {
+    octaveRatio = round(est.period / clock.period, 3);
+    // How far the model beat is from the clock beat, in seconds, wrapped to half a beat.
+    // 모델이 찾은 박이 시계의 박에서 얼마나 떨어졌는지(초). 반 박 안으로 접는다.
+    const beatPeriod = Math.min(est.period, clock.period);
+    const raw = est.time - clock.timeOf(Math.round(clock.indexAt(est.time)));
+    errorSec = round(raw - Math.round(raw / beatPeriod) * beatPeriod, 3);
+  }
+  telemetry.record("barcount.inference.summary", {
+    bpm: clock.running ? round(clock.bpm, 1) : null,
+    period: clock.running ? round(clock.period, 4) : null,
+    confidence: round(est.confidence, 3),
+    barClarity: clock.running ? round(clock.barConfidence, 3) : null,
+    octaveRatio,
+    rmsSummary: round(data.rms ?? 0, 4),
+    silent: false,
+    errorSec,
+    modelMs: Math.round(data.modelMs),
+    intervalSeconds: data.intervalSeconds,
+    engine: engineName ?? "unknown",
+    form: formKey(),
+  });
+}
+
+/**
+ * Logs the moment the music stops, once per silence instead of every silent poll.
+ * 음악이 멈춘 순간을 조용한 동안 매번이 아니라 한 번만 기록한다.
+ */
+function recordSilence(data) {
+  telemetry.record("barcount.inference.summary", {
+    bpm: null,
+    period: null,
+    confidence: null,
+    barClarity: null,
+    octaveRatio: null,
+    rmsSummary: round(data.rms ?? 0, 4),
+    silent: true,
+    errorSec: null,
+    modelMs: 0,
+    intervalSeconds: data.intervalSeconds,
+    engine: engineName ?? "unknown",
+    form: formKey(),
+  });
+}
+
+/**
+ * Passes the clock's start, jump, octave change and reset transitions to the tuning log.
+ * 시계의 시작·점프·옥타브 변경·초기화 전환을 조정 기록으로 넘긴다.
+ */
+function drainClockEvents() {
+  for (const { event, payload } of clock.drainEvents()) telemetry.record(event, { form: formKey(), ...payload });
+}
+
+function renderTelemetry() {
+  $("telemetryEnabled").checked = telemetry.enabled;
+  const n = telemetry.count;
+  setText("telemetryStatus", t("settings.telemetryCount", { n }));
+  $("telemetryDownload").disabled = n === 0;
+  $("telemetryClear").disabled = n === 0;
+}
+
+function downloadTelemetry() {
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "").replace("T", "-");
+  const blob = new Blob([telemetry.toJSON()], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `hobbiespark-telemetry-barcount-${stamp}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  telemetry.flush();
 }
 
 /**
@@ -112,10 +260,13 @@ function buildMap() {
 }
 
 function chooseSection(i) {
+  if (!clock.running) return;
+  const before = snapshot();
   if (clock.markOne(microphone.time)) {
     // Mark the first beat of the selected section, not an unknown relative bar.
     clock.shiftBars(form.sections.slice(0, i).reduce((sum, section) => sum + section.bars, 0));
   }
+  recordCorrection("barcount.correction.form_start", "formStart", before, { section: i });
 }
 
 function renderMap(place, aligned) {
@@ -243,6 +394,7 @@ function onAudio(samples, endFrame) {
 worker.onmessage = ({ data }) => {
   if (data.type === "ready") {
     modelReady = true;
+    engineName = data.engine;
     setStat("model", { id: "value.model", args: { engine: data.engine.toUpperCase() } });
     const reason = unsupportedReason();
     if (reason) setNotice(`error.${reason}`);
@@ -254,11 +406,27 @@ worker.onmessage = ({ data }) => {
     // Results from before a stop and restart use a different time axis, so discard them.
     // 멈췄다 다시 시작하기 전의 결과는 시간축이 달라 버린다.
     if (data.now > microphone.time + 0.5) return;
+    const wasSilent = silent;
     silent = data.silent;
+    lastEstimate = data.estimate ?? null;
+    if (data.modelMs) lastModelMs = data.modelMs;
+    if (data.intervalSeconds != null) lastIntervalSeconds = data.intervalSeconds;
     // About 3 seconds of silence is taken as the end of the song.
     // 3초쯤 조용하면 곡이 끝난 것으로 본다
-    if (silent) clock.reset();
-    else clock.update(data.estimate, data.now);
+    if (silent) {
+      clock.reset("silence");
+      drainClockEvents();
+      if (!wasSilent) recordSilence(data);
+    } else {
+      clock.update(data.estimate, data.now);
+      drainClockEvents();
+      const at = performance.now();
+      if (data.estimate && at - lastInferenceLogAt >= INFERENCE_LOG_INTERVAL_MS) {
+        lastInferenceLogAt = at;
+        recordInference(data);
+      }
+    }
+    if ($("settings").open) renderTelemetry();
     if (data.modelMs) {
       modelTimes.push(data.modelMs);
       if (modelTimes.length > 60) modelTimes.shift();
@@ -267,6 +435,7 @@ worker.onmessage = ({ data }) => {
       setStat("modelRun", { id: "value.modelRun", args });
       setStat("delay", `${Math.round((microphone.time - data.now) * 1000)} ms`);
     }
+    if (data.intervalSeconds != null) setStat("interval", { id: "value.interval", args: { seconds: data.intervalSeconds } });
     setStat("score", data.estimate ? data.estimate.confidence.toFixed(2) : { id: "value.none" });
     setStat("barClarity", clock.running ? clock.barConfidence.toFixed(2) : { id: "value.none" });
     renderState();
@@ -334,7 +503,8 @@ async function keepAwake() {
 async function start() {
   setNotice(null);
   setMode("requesting");
-  clock.reset();
+  clock.reset("start");
+  drainClockEvents();
   needsReset = true;
   silent = false;
   lastShown = null;
@@ -354,7 +524,9 @@ async function start() {
 
 async function stop() {
   listening = false;
-  clock.reset();
+  clock.reset("stop");
+  drainClockEvents();
+  telemetry.flush();
   levelDb = null;
   wakeLock?.release().catch(() => {});
   wakeLock = null;
@@ -378,14 +550,26 @@ function correct(action) {
   renderState();
 }
 
-const markOne = () => correct(() => clock.markOne(microphone.time, false));
-const markForm = () => correct(() => clock.markOne(microphone.time));
+// Each correction is also a ground-truth label: estimated value -> corrected value -> delta.
+// 각 보정은 정답 라벨이기도 하다: 추정값 -> 보정값 -> 차이.
+const markOne = () => {
+  const before = snapshot();
+  correct(() => clock.markOne(microphone.time, false));
+  recordCorrection("barcount.correction.one", "firstBeat", before);
+};
+const markForm = () => {
+  const before = snapshot();
+  correct(() => clock.markOne(microphone.time));
+  recordCorrection("barcount.correction.form_start", "formStart", before);
+};
 
-function correctTiming(action) {
+function correctTiming(event, kind, action, extraFor = () => ({})) {
+  const before = snapshot();
   correct(() => {
     action();
     clock.clearForm();
   });
+  if (event) recordCorrection(event, kind, before, extraFor(before));
 }
 
 // This button is pressed in time with the beat, so react on touch, not on release.
@@ -409,19 +593,39 @@ document.addEventListener("keydown", (event) => {
   markOne();
 });
 
-$("swap").addEventListener("click", () => correctTiming(() => clock.shiftBeat(2)));
-$("back").addEventListener("click", () => correctTiming(() => clock.shiftBeat(1)));
-$("forward").addEventListener("click", () => correctTiming(() => clock.shiftBeat(-1)));
-$("half").addEventListener("click", () => correctTiming(() => clock.shiftHalf()));
-$("slower").addEventListener("click", () => correctTiming(() => clock.scaleTempo(0.5, microphone.time)));
-$("faster").addEventListener("click", () => correctTiming(() => clock.scaleTempo(2, microphone.time)));
+$("swap").addEventListener("click", () => correctTiming("barcount.correction.swap", "swap", () => clock.shiftBeat(2)));
+$("back").addEventListener("click", () => correctTiming(null, null, () => clock.shiftBeat(1)));
+$("forward").addEventListener("click", () => correctTiming(null, null, () => clock.shiftBeat(-1)));
+$("half").addEventListener("click", () =>
+  correctTiming("barcount.correction.half_shift", "halfShift", () => clock.shiftHalf(), (before) => ({
+    deltaBeats: before.halfShift ? -0.5 : 0.5,
+  })),
+);
+$("slower").addEventListener("click", () =>
+  correctTiming("barcount.correction.tempo_half", "tempo", () => clock.scaleTempo(0.5, microphone.time)),
+);
+$("faster").addEventListener("click", () =>
+  correctTiming("barcount.correction.tempo_double", "tempo", () => clock.scaleTempo(2, microphone.time)),
+);
 $("auto").addEventListener("click", () => correct(() => clock.releaseLocks()));
 
 $("openAdjust").addEventListener("click", () => $("adjust").showModal());
 $("openSettings").addEventListener("click", () => {
   $("settings").showModal();
   renderStats();
+  renderTelemetry();
 });
+
+$("telemetryEnabled").addEventListener("change", () => {
+  telemetry.setEnabled($("telemetryEnabled").checked);
+  renderTelemetry();
+});
+$("telemetryDownload").addEventListener("click", downloadTelemetry);
+$("telemetryClear").addEventListener("click", () => {
+  telemetry.clear();
+  renderTelemetry();
+});
+addEventListener("pagehide", () => telemetry.flush());
 for (const sheet of document.querySelectorAll("dialog")) {
   sheet.querySelector("[data-close]").addEventListener("click", () => sheet.close());
   // A press outside the sheet lands on the dialog element itself.
@@ -459,6 +663,7 @@ function renderLanguage() {
   renderState();
   renderLevel();
   renderStats();
+  renderTelemetry();
   if (notice) setNotice(notice.id, notice.args);
   refreshDevices();
 }

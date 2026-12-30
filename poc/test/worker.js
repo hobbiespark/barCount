@@ -50,6 +50,8 @@ async function runSong(song, { runModel, melWeights }, options) {
   let markScored = 0;
   let markHeld = 0;
   let tempoOk = 0;
+  let runs = 0;
+  let fastRuns = 0;
 
   for (let start = 0; start + CHUNK <= samples.length; start += CHUNK) {
     tracker.push(samples.subarray(start, start + CHUNK));
@@ -57,6 +59,10 @@ async function runSong(song, { runModel, melWeights }, options) {
     if (tracker.due) {
       const result = await tracker.analyze();
       if (result.modelMs) modelMs.push(result.modelMs);
+      if (!result.silent) {
+        runs++;
+        if (result.accelerated) fastRuns++;
+      }
       waiting.push(result);
     }
     while (waiting.length && waiting[0].now + RESULT_DELAY <= now) {
@@ -103,6 +109,7 @@ async function runSong(song, { runModel, melWeights }, options) {
     beat: onBeat / scored,
     bar: onBar / scored,
     held: markScored ? markHeld / markScored : 0,
+    fast: runs ? fastRuns / runs : 0,
     modelMs: modelMs[modelMs.length >> 1] ?? 0,
   };
 }
