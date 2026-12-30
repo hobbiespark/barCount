@@ -2,6 +2,7 @@ import { BeatClock } from "../engine/clock.js";
 import { FORMS, locate } from "../engine/form.js";
 import { SAMPLE_RATE } from "../engine/spectrogram.js";
 import { Microphone, listDevices, looksBluetooth, unsupportedReason } from "../io/microphone.js";
+import { clockError, correctionDelta } from "../telemetry/labels.js";
 import { TelemetryLog } from "../telemetry/logger.js";
 import { LOCALES, LOCALE_NAMES, initLocale, setLocale, t, translatePage } from "./i18n/index.js";
 
@@ -70,7 +71,6 @@ function snapshot() {
     period: clock.running ? round(clock.period, 4) : null,
     beat: count ? count.beat : null,
     bar: count ? count.bar : null,
-    position: count ? count.bar * 4 + (count.beat - 1) : null,
     barClarity: clock.running ? round(clock.barConfidence, 3) : null,
     formSet: clock.formSet,
     barLocked: clock.barLocked,
@@ -85,20 +85,12 @@ function snapshot() {
  */
 function recordCorrection(event, kind, before, extra = {}) {
   const after = snapshot();
-  const autoDelta = before.position != null && after.position != null ? after.position - before.position : null;
-  const deltaBeats = extra.deltaBeats ?? autoDelta;
+  const delta = correctionDelta(kind, before, after);
+  if (!delta) return;
   telemetry.record(event, {
     kind,
     form: formKey(),
-    estimatedBpm: before.bpm,
-    correctedBpm: after.bpm,
-    deltaBpm: before.bpm != null && after.bpm != null ? round(after.bpm - before.bpm, 1) : null,
-    estimatedBeat: before.beat,
-    correctedBeat: after.beat,
-    estimatedBar: before.bar,
-    correctedBar: after.bar,
-    deltaBeats,
-    deltaMs: deltaBeats != null && before.period != null ? Math.round(deltaBeats * before.period * 1000) : null,
+    ...delta,
     confidence: lastEstimate ? round(lastEstimate.confidence, 3) : null,
     barClarity: after.barClarity,
     modelMs: lastModelMs == null ? null : Math.round(lastModelMs),
@@ -117,11 +109,7 @@ function recordInference(data) {
   let octaveRatio = null;
   if (clock.running) {
     octaveRatio = round(est.period / clock.period, 3);
-    // How far the model beat is from the clock beat, in seconds, wrapped to half a beat.
-    // 모델이 찾은 박이 시계의 박에서 얼마나 떨어졌는지(초). 반 박 안으로 접는다.
-    const beatPeriod = Math.min(est.period, clock.period);
-    const raw = est.time - clock.timeOf(Math.round(clock.indexAt(est.time)));
-    errorSec = round(raw - Math.round(raw / beatPeriod) * beatPeriod, 3);
+    errorSec = clockError(est, clock);
   }
   telemetry.record("barcount.inference.summary", {
     bpm: clock.running ? round(clock.bpm, 1) : null,
@@ -563,13 +551,13 @@ const markForm = () => {
   recordCorrection("barcount.correction.form_start", "formStart", before);
 };
 
-function correctTiming(event, kind, action, extraFor = () => ({})) {
+function correctTiming(event, kind, action) {
   const before = snapshot();
   correct(() => {
     action();
     clock.clearForm();
   });
-  if (event) recordCorrection(event, kind, before, extraFor(before));
+  if (event) recordCorrection(event, kind, before);
 }
 
 // This button is pressed in time with the beat, so react on touch, not on release.
@@ -597,9 +585,7 @@ $("swap").addEventListener("click", () => correctTiming("barcount.correction.swa
 $("back").addEventListener("click", () => correctTiming(null, null, () => clock.shiftBeat(1)));
 $("forward").addEventListener("click", () => correctTiming(null, null, () => clock.shiftBeat(-1)));
 $("half").addEventListener("click", () =>
-  correctTiming("barcount.correction.half_shift", "halfShift", () => clock.shiftHalf(), (before) => ({
-    deltaBeats: before.halfShift ? -0.5 : 0.5,
-  })),
+  correctTiming("barcount.correction.half_shift", "halfShift", () => clock.shiftHalf()),
 );
 $("slower").addEventListener("click", () =>
   correctTiming("barcount.correction.tempo_half", "tempo", () => clock.scaleTempo(0.5, microphone.time)),

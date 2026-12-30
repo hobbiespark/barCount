@@ -84,6 +84,8 @@ Every event uses the HobbiesPark telemetry envelope Schema v1 (`hobbiesParkPlatf
 | `barcount.clock.start` / `jump` / `octave_change` / `reset` | When the clock starts, jumps, changes octave or stops a run | `bpm`, `period`, `confidence`, `factor` or `reason`, `barLocked` |
 | `barcount.correction.one` / `swap` / `tempo_half` / `tempo_double` / `half_shift` / `form_start` | When the user corrects the count | `kind`, `estimatedBpm`, `correctedBpm`, `deltaBpm`, `estimatedBeat`, `correctedBeat`, `estimatedBar`, `correctedBar`, `deltaBeats`, `deltaMs`, `confidence`, `intervalSeconds`, `modelMs`, `form` |
 
+- **Correction deltas**: `deltaBeats` is how far the count moved within a bar, from -2 to 1 (half shift: ±0.5), and `deltaMs` is the same distance in milliseconds. Bar numbers restart when the user marks beat 1, so they are not part of the delta. Tempo corrections carry `deltaBpm` only. A press that changes nothing is not logged.
+- **보정 차이**: `deltaBeats`는 한 마디 안에서 카운트가 움직인 거리로 -2~1(반 박 이동은 ±0.5)이고, `deltaMs`는 같은 거리를 밀리초로 적은 값입니다. 첫 박을 누르면 마디 번호가 새로 시작하므로 차이에 넣지 않습니다. 템포 보정은 `deltaBpm`만 남깁니다. 바뀐 것이 없는 누름은 기록하지 않습니다.
 - **Never stored**: audio samples, spectrogram/mel frames, waveform buffers, file paths, microphone or device names, free text. The logger's sanitizer drops such keys and any non-enum string before saving.
 - **절대 저장하지 않음**: 오디오 표본, 스펙트로그램·멜 프레임, 파형 버퍼, 파일 경로, 마이크·장치 이름, 자유 문자열. 기록기의 정리 함수가 저장 전에 그런 키와 enum 형태가 아닌 문자열을 버립니다.
 - These numbers are derived summaries that cannot be turned back into the music (copyright), do not identify the user (privacy), and keep each event a few hundred bytes (size).

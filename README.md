@@ -104,7 +104,7 @@ What it covers: the adaptive fast tracing (before and after settling, high and l
 
 To compare the engine test with and without the fast cadence, add `?adaptive=0` to the test address.
 
-전체 엔진 시험에서 빠른 간격을 켰을 때와 꼈을 때를 비교하려면 주소에 `?adaptive=0`을 붙입니다.
+전체 엔진 시험에서 빠른 간격을 켰을 때와 껐을 때를 비교하려면 주소에 `?adaptive=0`을 붙입니다.
 
 http://localhost:8123/test/ui.html checks the Korean and English text and the song form positions. It finishes right away.
 
