@@ -1,3 +1,6 @@
+// Direct port of the Beat This! preprocessing (LogMelSpect).
+// 22,050 Hz, FFT 1024, hop 441 (50 frames per second), 128 mel bands, magnitude spectrum divided by sqrt(1024).
+// The log must be taken after multiplying by the input gain, so this file only goes as far as linear mel values.
 // Beat This!의 전처리(LogMelSpect)를 그대로 옮긴 것.
 // 22,050 Hz, FFT 1024, 홉 441(초당 50프레임), 멜 128개, 크기 스펙트럼을 sqrt(1024)로 나눔.
 // 로그는 입력 크기 보정(gain)을 곱한 뒤에 취해야 하므로 여기서는 선형 멜 값까지만 만든다.
@@ -50,9 +53,13 @@ function fft(re, im) {
 }
 
 export class MelBank {
-  /** @param {Float32Array} weights [513 x 128] 행 우선 */
+  /**
+   * @param {Float32Array} weights [513 x 128], row-major.
+   *   [513 x 128] 행 우선
+   */
   constructor(weights) {
     if (weights.length !== N_BINS * N_MELS) throw new Error("멜 필터 크기가 맞지 않습니다");
+    // The filters are mostly zero, so store only the ranges that have values.
     // 필터는 대부분 0이라 값이 있는 구간만 저장한다.
     this.bands = [];
     for (let m = 0; m < N_MELS; m++) {
@@ -73,13 +80,18 @@ export class MelBank {
     this.mag = new Float64Array(N_BINS);
   }
 
-  /** samples[center]를 가운데로 하는 한 프레임의 선형 멜 값을 out[offset..]에 쓴다. */
+  /**
+   * Writes the linear mel values of the frame centered on samples[center] to out[offset..].
+   * samples[center]를 가운데로 하는 한 프레임의 선형 멜 값을 out[offset..]에 쓴다.
+   */
   frame(samples, center, out, offset) {
     const { re, im, mag } = this;
     const n = samples.length;
     for (let i = 0; i < N_FFT; i++) {
       let p = center - HALF + i;
-      if (p < 0) p = -p; // torch.stft의 reflect 패딩
+      // Reflect padding, as in torch.stft.
+      // torch.stft의 reflect 패딩
+      if (p < 0) p = -p;
       else if (p >= n) p = 2 * (n - 1) - p;
       const j = bitReversed[i];
       re[j] = (samples[p] ?? 0) * windowFn[i];
@@ -96,7 +108,10 @@ export class MelBank {
   }
 }
 
-/** 들어오는 소리를 이어 붙이며 최근 구간의 멜 프레임을 유지한다. */
+/**
+ * Appends incoming audio and keeps the mel frames of the most recent section.
+ * 들어오는 소리를 이어 붙이며 최근 구간의 멜 프레임을 유지한다.
+ */
 export class RollingSpectrogram {
   constructor(melBank, maxFrames) {
     this.bank = melBank;
@@ -105,10 +120,15 @@ export class RollingSpectrogram {
     this.reset(0);
   }
 
-  /** @param {number} startSample 다음에 들어올 표본의 전체 기준 번호 */
+  /**
+   * @param {number} startSample Absolute number of the next incoming sample.
+   *   다음에 들어올 표본의 전체 기준 번호
+   */
   reset(startSample) {
     this.audio = new Float32Array(this.capacity * 2);
-    this.audioStart = startSample; // audio[0]의 전체 기준 표본 번호
+    // Absolute sample number of audio[0].
+    // audio[0]의 전체 기준 표본 번호
+    this.audioStart = startSample;
     this.audioLength = 0;
     this.nextFrame = Math.ceil(startSample / HOP);
     this.frames = []; // { index, mel }
@@ -138,7 +158,10 @@ export class RollingSpectrogram {
     }
   }
 
-  /** 최근 seconds초의 음량(RMS) */
+  /**
+   * Loudness (RMS) of the last `seconds` seconds.
+   * 최근 seconds초의 음량(RMS)
+   */
   rms(seconds) {
     const count = Math.min(this.audioLength, Math.round(seconds * SAMPLE_RATE));
     if (count === 0) return 0;
@@ -147,7 +170,10 @@ export class RollingSpectrogram {
     return Math.sqrt(sum / count);
   }
 
-  /** 모델 입력. 앞뒤에 border프레임의 0을 붙인다(원본 추론 코드와 같은 방식). */
+  /**
+   * Model input. Adds `border` frames of zeros at both ends, as the original inference code does.
+   * 모델 입력. 앞뒤에 border프레임의 0을 붙인다(원본 추론 코드와 같은 방식).
+   */
   modelInput(gain, border) {
     const count = this.frames.length;
     const data = new Float32Array((count + 2 * border) * N_MELS);

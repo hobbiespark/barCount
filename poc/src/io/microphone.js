@@ -1,3 +1,4 @@
+// Input layer. The app and the desktop program will replace only this file.
 // 입력 연결부. 나중에 앱과 실행 프로그램에서는 이 파일만 바꿔 끼운다.
 
 import { SAMPLE_RATE } from "../engine/spectrogram.js";
@@ -12,7 +13,10 @@ export function unsupportedReason() {
   return null;
 }
 
-/** 연결된 입력과 출력 목록. 이름은 마이크를 허용한 뒤에만 나온다. */
+/**
+ * Lists the connected inputs and outputs. Names appear only after microphone access is allowed.
+ * 연결된 입력과 출력 목록. 이름은 마이크를 허용한 뒤에만 나온다.
+ */
 export async function listDevices() {
   const devices = await navigator.mediaDevices.enumerateDevices();
   const pick = (kind) =>
@@ -28,8 +32,13 @@ export class Microphone {
     this.stream = null;
   }
 
-  /** @param {string} deviceId 빈 값이면 기본 마이크 @param {(samples: Float32Array, endFrame: number) => void} onAudio */
+  /**
+   * @param {string} deviceId Empty for the default microphone.
+   *   빈 값이면 기본 마이크
+   * @param {(samples: Float32Array, endFrame: number) => void} onAudio
+   */
   async start(deviceId, onAudio, onEnded) {
+    // Call processing cuts the low end and the decay of music, so turn all of it off.
     // 통화용 처리는 음악의 저음과 여운을 깎으므로 모두 끈다.
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -43,6 +52,7 @@ export class Microphone {
     this.track = this.stream.getAudioTracks()[0];
     this.track.addEventListener("ended", onEnded);
 
+    // The model uses 22,050 Hz, so let the browser convert the sample rate.
     // 모델이 22,050 Hz를 쓰므로 브라우저가 변환하게 한다.
     this.context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: "interactive" });
     await this.context.audioWorklet.addModule(new URL("./capture-worklet.js", import.meta.url));
@@ -57,7 +67,10 @@ export class Microphone {
     return this.context.currentTime;
   }
 
-  /** 화면에 보여 줄 연결 정보. 브라우저가 알려 주지 않는 값은 null */
+  /**
+   * Connection details to show on screen. Values the browser does not report are null.
+   * 화면에 보여 줄 연결 정보. 브라우저가 알려 주지 않는 값은 null
+   */
   info() {
     const settings = this.track.getSettings();
     return {

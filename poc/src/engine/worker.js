@@ -1,3 +1,4 @@
+// Runs the model in a separate thread so that the screen does not freeze.
 // 화면이 멈추지 않도록 모델은 별도 스레드에서 돈다.
 
 import { loadModel } from "./model.js";

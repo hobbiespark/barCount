@@ -3,7 +3,12 @@ package io.github.hobbiespark.barcount.mictest;
 import java.util.Locale;
 
 /**
- * 녹음 중 들어오는 샘플을 누적해 레벨과 주파수 분포를 계산한다.
+ * Accumulates the samples that arrive while recording and computes the level and frequency distribution.
+ *
+ * <p>Recording always requests 48 kHz, so whether the input device actually opened at 8 kHz or 16 kHz
+ * is judged by where the spectrum cuts off, not by the sample rate value.
+ *
+ * <p>녹음 중 들어오는 샘플을 누적해 레벨과 주파수 분포를 계산한다.
  *
  * <p>녹음은 항상 48 kHz로 요청하므로, 입력 장치가 실제로 8 kHz나 16 kHz로 열렸는지는
  * 샘플레이트 값이 아니라 스펙트럼이 어느 주파수에서 끊기는지로 판단한다.
@@ -11,7 +16,10 @@ import java.util.Locale;
 final class AudioAnalysis {
     private static final int FFT_SIZE = 4096;
     private static final double BAND_HZ = 500.0;
-    /** 가장 센 500 Hz 대역보다 이만큼 약한 대역까지를 "소리가 있는 대역"으로 본다. */
+    /**
+     * Bands down to this much weaker than the strongest 500 Hz band count as "bands with sound".
+     * 가장 센 500 Hz 대역보다 이만큼 약한 대역까지를 "소리가 있는 대역"으로 본다.
+     */
     private static final double BANDWIDTH_FLOOR_DB = -60.0;
     private static final int CLIP_LEVEL = 32760;
 
@@ -84,7 +92,10 @@ final class AudioAnalysis {
         return clippedSamples;
     }
 
-    /** 소리가 실제로 들어 있는 가장 높은 주파수(Hz). 스펙트럼을 못 구했으면 0. */
+    /**
+     * Highest frequency (Hz) that actually contains sound, or 0 if there is no spectrum.
+     * 소리가 실제로 들어 있는 가장 높은 주파수(Hz). 스펙트럼을 못 구했으면 0.
+     */
     double bandwidthHz() {
         if (frames == 0) {
             return 0;
@@ -109,7 +120,10 @@ final class AudioAnalysis {
         return 0;
     }
 
-    /** 전체 에너지 대비 [loHz, hiHz) 대역의 비율을 dB로. */
+    /**
+     * Share of the total energy in the band [loHz, hiHz), in dB.
+     * 전체 에너지 대비 [loHz, hiHz) 대역의 비율을 dB로.
+     */
     double bandShareDb(double loHz, double hiHz) {
         double total = bandPower(0, sampleRate / 2.0 + 1);
         if (total <= 0) {
@@ -157,7 +171,10 @@ final class AudioAnalysis {
         return "전대역 입력으로 보임";
     }
 
-    /** 한 덩어리의 RMS 레벨(dBFS). 레벨 미터용. */
+    /**
+     * RMS level (dBFS) of one chunk, for the level meter.
+     * 한 덩어리의 RMS 레벨(dBFS). 레벨 미터용.
+     */
     static double chunkRmsDb(short[] samples, int count) {
         if (count <= 0) {
             return -120;
@@ -199,7 +216,10 @@ final class AudioAnalysis {
         frames++;
     }
 
-    /** 제자리 radix-2 FFT. 길이는 2의 거듭제곱이어야 한다. */
+    /**
+     * In-place radix-2 FFT. The length must be a power of two.
+     * 제자리 radix-2 FFT. 길이는 2의 거듭제곱이어야 한다.
+     */
     private static void fft(double[] re, double[] im) {
         int n = re.length;
         for (int i = 1, j = 0; i < n; i++) {

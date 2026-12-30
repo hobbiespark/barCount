@@ -45,7 +45,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 0단계 수음 검증 화면.
+ * Stage 0 screen for checking audio input.
+ *
+ * <p>It checks (1) how good music sounds through the earbud microphone, (2) whether the phone microphone
+ * can record while the earbuds play sound over Bluetooth, and (3) whether the phone and earbud
+ * microphones can be open at the same time.
+ *
+ * <p>0단계 수음 검증 화면.
  *
  * <p>확인하려는 것: (1) 이어폰 마이크로 음악이 어떤 음질로 들어오는지, (2) Bluetooth가 연결된
  * 상태에서 폰 마이크로 수음하면서 이어폰으로 소리를 낼 수 있는지, (3) 폰 마이크와 이어폰
@@ -165,6 +171,7 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // ---------------------------------------------------------------- Screen
     // ---------------------------------------------------------------- 화면
 
     private View buildLayout() {
@@ -287,13 +294,17 @@ public final class MainActivity extends Activity {
         startActivity(Intent.createChooser(send, "기록 공유"));
     }
 
+    // ---------------------------------------------------------------- Permissions
     // ---------------------------------------------------------------- 권한
 
     private boolean hasRecordPermission() {
         return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** 권한이 이미 있으면 true. 없으면 요청 창을 띄우고 false. */
+    /**
+     * Returns true if the permission is already granted. Otherwise shows the request dialog and returns false.
+     * 권한이 이미 있으면 true. 없으면 요청 창을 띄우고 false.
+     */
     private boolean ensurePermissions() {
         if (hasRecordPermission()) {
             return true;
@@ -307,6 +318,7 @@ public final class MainActivity extends Activity {
         return false;
     }
 
+    // ---------------------------------------------------------------- Input devices
     // ---------------------------------------------------------------- 입력 장치
 
     private void refreshInputs() {
@@ -379,6 +391,7 @@ public final class MainActivity extends Activity {
     }
 
     private AudioDeviceInfo firstBluetoothMic() {
+        // Prefer an LE Audio input when there is one, because it sounds better.
         // LE Audio 입력이 있으면 음질이 더 좋으므로 먼저 고른다.
         for (AudioDeviceInfo device : inputs) {
             if (device.getType() == AudioDeviceInfo.TYPE_BLE_HEADSET) {
@@ -461,6 +474,7 @@ public final class MainActivity extends Activity {
         return sb.toString();
     }
 
+    // ---------------------------------------------------------------- Recording
     // ---------------------------------------------------------------- 녹음
 
     private void startRecording() {
@@ -624,9 +638,13 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // ---------------------------------------------------------------- Bluetooth call route
     // ---------------------------------------------------------------- Bluetooth 통화 경로
 
-    /** 이어폰 마이크(SCO)는 통화 경로를 열어야 소리가 들어온다. */
+    /**
+     * The earbud microphone (SCO) delivers sound only while the call route is open.
+     * 이어폰 마이크(SCO)는 통화 경로를 열어야 소리가 들어온다.
+     */
     private void routeBluetoothSco() {
         scoRouted = true;
         audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
@@ -660,9 +678,13 @@ public final class MainActivity extends Activity {
         audioManager.setMode(AudioManager.MODE_NORMAL);
     }
 
+    // ---------------------------------------------------------------- Count beep
     // ---------------------------------------------------------------- 카운트 비프
 
-    /** 2초 길이의 4박 패턴. 첫 박만 높은 음. */
+    /**
+     * A 2-second, 4-beat pattern. Only the first beat has a high tone.
+     * 2초 길이의 4박 패턴. 첫 박만 높은 음.
+     */
     private short[] beepPattern() {
         if (beepPattern != null) {
             return beepPattern;
@@ -687,6 +709,7 @@ public final class MainActivity extends Activity {
     private void playBeepPattern() {
         short[] pattern = beepPattern();
         try {
+            // Play on the call stream if the call route is open, and on the media stream otherwise.
             // 통화 경로가 열려 있으면 통화 스트림으로, 아니면 미디어 스트림으로 보낸다.
             int usage = scoRouted ? AudioAttributes.USAGE_VOICE_COMMUNICATION : AudioAttributes.USAGE_MEDIA;
             final AudioTrack track = new AudioTrack.Builder()
@@ -713,9 +736,13 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // ---------------------------------------------------------------- Saving files
     // ---------------------------------------------------------------- 파일 저장
 
-    /** 임시 WAV를 공용 Music/barCount 폴더로 옮긴다. PC에 연결하면 바로 보인다. */
+    /**
+     * Moves the temporary WAV file to the shared Music/barCount folder, where it is visible as soon as the phone is connected to a PC.
+     * 임시 WAV를 공용 Music/barCount 폴더로 옮긴다. PC에 연결하면 바로 보인다.
+     */
     private void saveToMusicFolder(File temp, String name) {
         new Thread(() -> {
             ContentResolver resolver = getContentResolver();

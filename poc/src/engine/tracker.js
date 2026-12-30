@@ -1,3 +1,5 @@
+// Takes audio chunks, runs the model at regular intervals and produces beat estimates.
+// The function that runs the model (runModel) is passed in, so the worker and the test page use the same code.
 // 소리 조각을 받아 주기적으로 모델을 돌리고 박 추정값을 내는 부분.
 // 모델 실행 함수(runModel)를 밖에서 받으므로 작업자(worker)와 시험 페이지가 같은 코드를 쓴다.
 
@@ -10,9 +12,13 @@ export const DEFAULTS = {
   intervalSeconds: 0.5,
 };
 
-const BORDER = 6; // 원본 추론 코드가 양 끝에서 버리는 프레임 수
+// Number of frames the original inference code discards at each end.
+// 원본 추론 코드가 양 끝에서 버리는 프레임 수
+const BORDER = 6;
 const TARGET_RMS = 0.1;
-const SILENCE_RMS = 0.0008; // 약 -62 dBFS
+// About -62 dBFS.
+// 약 -62 dBFS
+const SILENCE_RMS = 0.0008;
 
 export class Tracker {
   constructor(melWeights, runModel, options = {}) {
@@ -41,7 +47,10 @@ export class Tracker {
     );
   }
 
-  /** 지금까지 들어온 소리로 한 번 추정한다. */
+  /**
+   * Makes one estimate from the audio received so far.
+   * 지금까지 들어온 소리로 한 번 추정한다.
+   */
   async analyze() {
     const end = this.spectrogram.endSample;
     this.lastRun = end;

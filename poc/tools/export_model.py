@@ -1,4 +1,15 @@
-"""Beat This! small 모델을 브라우저용 ONNX로 변환한다.
+"""Converts the Beat This! small model to ONNX for the browser.
+
+Model and weights: https://github.com/CPJKU/beat_this (MIT)
+
+Usage:
+    python export_model.py <path to the beat_this repository> <path to small0.ckpt> <output folder>
+
+Output:
+    beat_this_small.onnx   input spect [1, frames, 128], outputs beat and downbeat [1, frames] (logits)
+    mel_filterbank.bin     float32 [513, 128], the same mel filters as the original preprocessing
+
+Beat This! small 모델을 브라우저용 ONNX로 변환한다.
 
 모델과 가중치: https://github.com/CPJKU/beat_this (MIT)
 
@@ -45,7 +56,10 @@ original = Wrapper(load_model(ckpt)).eval()
 
 
 def rotate(self, x, *args, **kwargs):
-    """rotary-embedding-torch와 같은 계산. 원래 구현은 길이를 상수로 굳혀 변환되므로 바꾼다."""
+    """Same calculation as rotary-embedding-torch. The original is exported with a fixed length, so replace it.
+
+    rotary-embedding-torch와 같은 계산. 원래 구현은 길이를 상수로 굳혀 변환되므로 바꾼다.
+    """
     position = torch.arange(x.shape[-2], dtype=x.dtype)
     angle = position[:, None] * self.freqs[None, :]
     cos, sin = angle.cos(), angle.sin()
@@ -93,7 +107,9 @@ for frames in (150, 300, 500, 750):
     print(f"frames {frames}: max diff {diff:.2e}, {ms:.0f} ms (1 thread)")
     assert diff < 1e-2, "변환한 모델의 출력이 원본과 다릅니다"
 
-# 자바스크립트 전처리가 원본과 같은지 test.html에서 확인할 기준값.
+# Reference values that the test page uses to check that the JavaScript preprocessing matches the original.
+# The signal comes from a fixed formula, so the browser can recreate exactly the same one.
+# 자바스크립트 전처리가 원본과 같은지 시험 페이지에서 확인할 기준값.
 # 신호는 정해진 식으로 만들므로 브라우저에서 똑같이 다시 만들 수 있다.
 state, noise = 1, np.empty(22050, dtype=np.float64)
 for i in range(len(noise)):

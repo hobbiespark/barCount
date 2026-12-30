@@ -8,7 +8,10 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
-/** 16비트 PCM WAV 파일을 쓴다. 길이는 닫을 때 헤더에 채운다. */
+/**
+ * Writes a 16-bit PCM WAV file. The length is filled into the header on close.
+ * 16비트 PCM WAV 파일을 쓴다. 길이는 닫을 때 헤더에 채운다.
+ */
 final class WavWriter implements Closeable {
     private static final int HEADER_BYTES = 44;
 
