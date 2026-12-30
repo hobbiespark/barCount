@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Bluetooth 통화 경로(SCO)를 열고 닫는 데 필요 -->
+    <!-- Needed to open and close the Bluetooth call route (SCO).
+         Bluetooth 통화 경로(SCO)를 열고 닫는 데 필요 -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission

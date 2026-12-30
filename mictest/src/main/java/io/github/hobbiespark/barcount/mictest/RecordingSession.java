@@ -9,17 +9,29 @@ import android.os.Handler;
 import java.io.File;
 import java.io.IOException;
 
-/** 지정한 입력 장치로 48 kHz 모노를 녹음해 WAV로 쓰고, 동시에 분석값을 누적한다. */
+/**
+ * Records 48 kHz mono from the given input device to a WAV file and accumulates the analysis at the same time.
+ * 지정한 입력 장치로 48 kHz 모노를 녹음해 WAV로 쓰고, 동시에 분석값을 누적한다.
+ */
 final class RecordingSession implements Runnable {
 
     interface Listener {
-        /** 약 0.1초마다 호출. */
+        /**
+         * Called about every 0.1 seconds.
+         * 약 0.1초마다 호출.
+         */
         void onLevel(double rmsDb, double secondsRecorded);
 
-        /** 실제로 연결된 입력 장치를 알게 됐을 때 한 번 호출. null이면 알 수 없음. */
+        /**
+         * Called once when the input device actually in use is known. null means it is unknown.
+         * 실제로 연결된 입력 장치를 알게 됐을 때 한 번 호출. null이면 알 수 없음.
+         */
         void onRoutedDevice(AudioDeviceInfo routed);
 
-        /** 녹음이 끝났을 때 한 번 호출. error가 null이 아니면 실패 사유. */
+        /**
+         * Called once when recording ends. A non-null error is the reason for the failure.
+         * 녹음이 끝났을 때 한 번 호출. error가 null이 아니면 실패 사유.
+         */
         void onFinished(File wav, AudioAnalysis analysis, String error);
     }
 
@@ -47,7 +59,9 @@ final class RecordingSession implements Runnable {
         stopRequested = true;
     }
 
-    @SuppressLint("MissingPermission") // 호출 전에 MainActivity가 RECORD_AUDIO를 확인한다
+    // MainActivity checks RECORD_AUDIO before calling this.
+    // 호출 전에 MainActivity가 RECORD_AUDIO를 확인한다
+    @SuppressLint("MissingPermission")
     @Override
     public void run() {
         final AudioAnalysis analysis = new AudioAnalysis(SAMPLE_RATE);
@@ -116,6 +130,7 @@ final class RecordingSession implements Runnable {
                         record.stop();
                     }
                 } catch (IllegalStateException ignored) {
+                    // Already stopped.
                     // 이미 멈춘 상태
                 }
                 record.release();

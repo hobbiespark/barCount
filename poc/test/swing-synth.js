@@ -1,3 +1,4 @@
+// Synthesizes swing music whose beat and bar times are known. It does not replace real recordings. It only shows whether the engine is broken.
 // 정답(박과 마디 시각)을 아는 스윙 음악을 합성한다. 실제 음반을 대신하지는 못하고, 엔진이 망가졌는지 보는 용도다.
 
 import { SAMPLE_RATE } from "../src/engine/spectrogram.js";
@@ -36,6 +37,7 @@ export function synthSwing({ bpm, seconds, seed = 7, drums = true, drift = 0, le
     });
   };
 
+  // 12-bar blues progression (roots and dominant 7th chords).
   // 12마디 블루스 진행 (근음과 도미넌트 7 화음)
   const roots = [46, 51, 46, 46, 51, 51, 46, 43, 48, 41, 46, 41];
   const walk = [[0, 4, 7, 9], [0, 2, 4, 7], [12, 10, 7, 4], [0, 7, 9, 10]];
@@ -68,6 +70,7 @@ export function synthSwing({ bpm, seconds, seed = 7, drums = true, drift = 0, le
   }
 
   if (room) {
+    // Simulates a small microphone picking up a speaker: weak bass, reverberation, noise and a low level.
     // 스피커로 튼 것을 작은 마이크로 듣는 상황: 저음이 약하고, 울림과 잡음이 있고, 소리가 작다.
     for (const [delay, gain] of [[0.023, 0.4], [0.041, 0.3], [0.067, 0.2]]) {
       const d = Math.round(delay * SAMPLE_RATE);

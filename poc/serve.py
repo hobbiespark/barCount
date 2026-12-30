@@ -1,4 +1,7 @@
-"""POC 페이지를 이 PC에서만 여는 작은 웹 서버. 사용법: python serve.py [포트]"""
+"""Small web server that opens the POC page on this PC only. Usage: python serve.py [port]
+
+POC 페이지를 이 PC에서만 여는 작은 웹 서버. 사용법: python serve.py [포트]
+"""
 
 import sys
 from functools import partial

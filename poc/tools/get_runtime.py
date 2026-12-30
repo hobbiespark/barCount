@@ -1,4 +1,8 @@
-"""ONNX Runtime Web(MIT) 실행 파일을 npm 저장소에서 받아 vendor 폴더에 둔다. 처음 한 번만 실행한다.
+"""Downloads the ONNX Runtime Web (MIT) files from the npm registry into the vendor folder. Run it once.
+
+Usage: python tools/get_runtime.py
+
+ONNX Runtime Web(MIT) 실행 파일을 npm 저장소에서 받아 vendor 폴더에 둔다. 처음 한 번만 실행한다.
 
 사용법: python tools/get_runtime.py
 """

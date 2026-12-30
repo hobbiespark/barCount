@@ -8,6 +8,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.hobbiespark.barcount.mictest"
+        // 29: the lowest version that can save recordings to Music/barCount through MediaStore without a permission.
         // 29: 녹음 파일을 MediaStore의 Music/barCount 폴더에 권한 없이 저장하기 위한 최소 버전
         minSdk = 29
         targetSdk = 36

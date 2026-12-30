@@ -21,6 +21,7 @@ let lastShown = "";
 const stats = new Map();
 const modelTimes = [];
 
+// --- Display ---
 // --- 표시 ---
 
 function setStatus(text) {
@@ -46,7 +47,9 @@ function setStat(name, value) {
 }
 
 function buildForm() {
-  const bars = form.sections[0]?.bars ?? 0; // 한 구조 안의 부분은 길이가 모두 같다
+  // All sections in a form have the same length.
+  // 한 구조 안의 부분은 길이가 모두 같다
+  const bars = form.sections[0]?.bars ?? 0;
   $("bars").replaceChildren(...Array.from({ length: bars }, () => document.createElement("i")));
   const named = form.sections.length > 1;
   $("sections").hidden = !named;
@@ -68,7 +71,10 @@ function chooseSection(i) {
   if (count) clock.shiftBars(barsToSection(form, count.bar, i));
 }
 
-/** 다음 전환까지 남은 마디를 알린다. */
+/**
+ * Shows the number of bars left until the next change.
+ * 다음 전환까지 남은 마디를 알린다.
+ */
 function renderChange(place) {
   const known = place && clock.formSet && place.bars > 0;
   const soon = known && place.barsLeft <= 2;
@@ -116,6 +122,7 @@ function renderState() {
   else setStatus(silent ? "소리가 거의 들어오지 않습니다" : "박자를 찾는 중입니다");
 }
 
+// --- Audio input ---
 // --- 소리 입력 ---
 
 let levelPeak = 0;
@@ -154,10 +161,13 @@ worker.onmessage = ({ data }) => {
     setStatus(modelReady ? "분석 중 오류가 났습니다" : "모델을 불러오지 못했습니다");
     setNotice(data.message);
   } else if (data.type === "analysis" && listening) {
+    // Results from before a stop and restart use a different time axis, so discard them.
     // 멈췄다 다시 시작하기 전의 결과는 시간축이 달라 버린다.
     if (data.now > microphone.time + 0.5) return;
     silent = data.silent;
-    if (silent) clock.reset(); // 3초쯤 조용하면 곡이 끝난 것으로 본다
+    // About 3 seconds of silence is taken as the end of the song.
+    // 3초쯤 조용하면 곡이 끝난 것으로 본다
+    if (silent) clock.reset();
     else clock.update(data.estimate, data.now);
     if (data.modelMs) {
       modelTimes.push(data.modelMs);
@@ -176,6 +186,7 @@ worker.onerror = (event) => {
   setNotice(event.message || "분석 작업자를 시작하지 못했습니다.");
 };
 
+// --- Devices ---
 // --- 장치 ---
 
 const seconds = (value) => (value == null ? "브라우저가 알려 주지 않음" : `${Math.round(value * 1000)} ms`);
@@ -211,10 +222,12 @@ async function keepAwake() {
   try {
     if (listening && document.visibilityState === "visible") wakeLock = await navigator.wakeLock?.request("screen");
   } catch {
+    // This can be refused, for example in battery saver mode. The count is not affected.
     // 배터리 절약 모드 등에서는 거절될 수 있다. 카운트에는 영향이 없다.
   }
 }
 
+// --- Start and stop ---
 // --- 시작과 멈춤 ---
 
 const MIC_ERRORS = {
@@ -268,6 +281,7 @@ async function stop() {
   setStatus("준비됐습니다");
 }
 
+// --- Controls ---
 // --- 조작 ---
 
 $("toggle").addEventListener("click", () => (listening ? stop() : start()));
@@ -278,10 +292,13 @@ function correct(action) {
   renderState();
 }
 
+// This button is pressed in time with the beat, so react on touch, not on release.
 // 박에 맞춰 누르는 버튼이므로 손을 뗄 때가 아니라 닿는 순간에 반응한다.
 $("one").addEventListener("pointerdown", () => correct(() => clock.markOne(microphone.time)));
 $("one").addEventListener("click", (event) => {
-  if (event.detail === 0) correct(() => clock.markOne(microphone.time)); // 키보드로 누른 경우
+  // Pressed with the keyboard.
+  // 키보드로 누른 경우
+  if (event.detail === 0) correct(() => clock.markOne(microphone.time));
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "1" || event.repeat || !listening || !clock.running) return;
