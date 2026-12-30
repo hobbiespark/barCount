@@ -576,6 +576,42 @@ test("Telemetry: audio, spectrogram, device and free-text fields are never store
   assert.equal(e.payload.rmsSummary, 0.0812);
 });
 
+// --- Evidence for beat 1 ---
+// --- 첫 박의 근거 ---
+
+/** Feeds a clock for `seconds` with beat 1 on `first` (0-3) and returns its evidence. / 첫 박 자리를 first로 두고 근거를 돌려준다 */
+function feedDownbeats(clock, interval, from, to, first) {
+  for (let now = from; now <= to + 1e-9; now += interval) {
+    const last = Math.floor(now / 0.5);
+    const beats = Array.from({ length: 16 }, (_, i) => last - i).map((index) => ({
+      time: index * 0.5,
+      downbeat: (((index - first) % 4) + 4) % 4 === 0 ? 1 : 0,
+    }));
+    clock.update({ time: last * 0.5, period: 0.5, confidence: 0.9, beats }, now);
+  }
+  return [...clock.evidence];
+}
+
+test("Beat 1: the fast interval remembers the same length of music as the regular one", () => {
+  const regular = feedDownbeats(new BeatClock(), 0.5, 10, 30, 0);
+  const fast = feedDownbeats(new BeatClock(), 0.25, 10, 30, 0);
+  const total = (values) => values.reduce((sum, v) => sum + v, 0);
+  assert.ok(Math.abs(total(fast) / total(regular) - 1) < 0.06, `${total(fast)} vs ${total(regular)}`);
+});
+
+test("Beat 1: old evidence fades at the same speed at both intervals", () => {
+  const left = (interval) => {
+    const clock = new BeatClock();
+    const before = Math.max(...feedDownbeats(clock, interval, 10, 30, 0));
+    for (let now = 30 + interval; now <= 32 + 1e-9; now += interval) {
+      clock.update({ time: Math.floor(now / 0.5) * 0.5, period: 0.5, confidence: 0.9, beats: [] }, now);
+    }
+    return Math.max(...clock.evidence) / before;
+  };
+  assert.ok(Math.abs(left(0.5) - 0.85 ** 4) < 1e-6, `${left(0.5)}`);
+  assert.ok(Math.abs(left(0.25) - 0.85 ** 4) < 1e-6, `${left(0.25)}`);
+});
+
 // --- Correction labels ---
 // --- 보정 라벨 ---
 

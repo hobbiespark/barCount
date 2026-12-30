@@ -47,6 +47,8 @@ The listening window (`windowSeconds: 10`) and the minimum audio length (`minSec
 - **안정화**: 일치하는 추정이 6번 이어지는 것. 시작·점프·옥타브 변경·초기화 때 풀립니다. 아직 확인 중인 불일치는 풀지 않으므로, 진짜 변경은 짧은 기준으로 확인할 수 있습니다.
 - **User locks**: `barLocked` keeps the beat position across a jump exactly as before, and `tempoLocked` blocks automatic octave changes. The shorter gates never override them.
 - **사용자 잠금**: `barLocked`는 점프 뒤에도 박 위치를 그대로 이어 가고, `tempoLocked`는 자동 옥타브 변경을 막습니다. 짧은 기준이 이 보호를 넘지 않습니다.
+- **Beat 1 evidence**: it fades by 0.85 per 0.5 s of music, not per estimate, so the fast interval keeps the same memory as the regular one.
+- **첫 박 근거**: 추정 횟수가 아니라 음악 0.5초마다 0.85배로 줄어듭니다. 그래서 빠른 간격에서도 기본 간격과 같은 길이를 기억합니다.
 - **Turn off / roll back**: pass `{ adaptive: false }` to `Tracker` or `BeatClock` to get the old behaviour, or revert this change.
 - **끄기·되돌리기**: `Tracker`나 `BeatClock`에 `{ adaptive: false }`를 넘기면 이전 동작으로 돌아갑니다. 아니면 이 변경을 되돌립니다.
 
