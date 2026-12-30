@@ -58,7 +58,7 @@ export class MelBank {
    *   [513 x 128] 행 우선
    */
   constructor(weights) {
-    if (weights.length !== N_BINS * N_MELS) throw new Error("멜 필터 크기가 맞지 않습니다");
+    if (weights.length !== N_BINS * N_MELS) throw new Error("The mel filter bank has the wrong size");
     // The filters are mostly zero, so store only the ranges that have values.
     // 필터는 대부분 0이라 값이 있는 구간만 저장한다.
     this.bands = [];

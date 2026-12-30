@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#10222b">
-<title>barCount POC</title>
+<meta name="theme-color" content="#0b1516">
+<title>barCount</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles.css">
 <script type="module" src="src/ui/main.js"></script>
@@ -12,57 +12,78 @@
 <body>
 <header>
   <h1>barCount</h1>
-  <p id="status" role="status">모델을 불러오는 중입니다</p>
+  <select id="locale" class="quiet" data-i18n-label="language"></select>
+  <button id="openSettings" class="quiet" type="button" data-i18n="action.settings"></button>
 </header>
 
 <main>
-  <section class="count" aria-label="카운트">
-    <div id="beats" class="beats" data-idle>
-      <span>1</span><span>2</span><span>3</span><span>4</span>
-    </div>
-    <div id="bars" class="bars" aria-hidden="true"></div>
-    <p id="change" class="change"></p>
-    <div id="sections" class="sections" role="group" aria-label="지금 부분 고르기" hidden></div>
-    <p class="tempo"><output id="bpm">--</output> BPM <span id="lock"></span></p>
+  <div class="state">
+    <p id="status" role="status"></p>
+    <p class="tempo"><output id="bpm">--</output> BPM</p>
+    <div id="signal" class="signal" aria-hidden="true"></div>
+  </div>
+
+  <section class="stage" data-i18n-label="count.region">
+    <select id="form" class="chip" data-i18n-label="form.label"></select>
+    <div id="count" class="number" aria-hidden="true">–</div>
+    <p id="bar" class="bar"></p>
+    <div id="beats" class="beats" aria-hidden="true"><i>1</i><i>2</i><i>3</i><i>4</i></div>
   </section>
 
-  <section class="controls" aria-label="카운트 고치기">
-    <button id="one" class="one" type="button" disabled>지금이 1</button>
-    <div class="row">
-      <button id="back" type="button" aria-label="한 박 적게" disabled>−1박</button>
-      <button id="swap" type="button" aria-label="1박과 3박 바꾸기" disabled>1↔3</button>
-      <button id="forward" type="button" aria-label="한 박 많게" disabled>+1박</button>
-      <button id="half" type="button" aria-label="반 박 옮기기" disabled>반 박</button>
-    </div>
-    <div class="row">
-      <button id="slower" type="button" aria-label="템포 절반" disabled>템포 ÷2</button>
-      <button id="faster" type="button" aria-label="템포 두 배" disabled>템포 ×2</button>
-      <button id="auto" class="wide" type="button" disabled>자동으로 되돌리기</button>
-    </div>
+  <section class="guide">
+    <div id="map" class="map" role="group" data-i18n-label="map.region"></div>
+    <p id="cue" class="cue"><span id="cueText"></span><strong id="cueLeft"></strong></p>
+    <p id="notice" class="notice" role="alert" hidden></p>
   </section>
 
-  <section class="input" aria-label="소리 입력">
-    <button id="toggle" class="primary" type="button" disabled>듣기 시작</button>
-    <div class="level">
-      <label for="level">들어오는 소리</label>
-      <meter id="level" min="-70" max="0" low="-50" high="-3" optimum="-20" value="-70"></meter>
-      <span id="levelText">꺼짐</span>
+  <div class="dock">
+    <div id="fixes" class="fixes" hidden>
+      <button id="one" class="one" type="button" data-i18n="action.one" disabled></button>
+      <button id="swap" type="button" data-i18n="action.swap" data-i18n-label="action.swap.label" disabled></button>
+      <button id="openAdjust" type="button" data-i18n="action.adjust" disabled></button>
     </div>
-    <div class="fields">
-      <label>마이크
-        <select id="device"><option value="">기본 마이크</option></select>
-      </label>
-      <label>곡의 구조
-        <select id="form"></select>
-      </label>
-    </div>
-    <p id="notice" class="notice" hidden></p>
-  </section>
+    <button id="toggle" class="toggle" type="button" disabled></button>
+  </div>
+</main>
 
-  <details>
-    <summary>측정값</summary>
+<dialog id="adjust" class="sheet clear" aria-labelledby="adjustTitle">
+  <div class="sheetHead">
+    <h2 id="adjustTitle" data-i18n="adjust.title"></h2>
+    <button class="quiet" type="button" data-close data-i18n="action.close"></button>
+  </div>
+  <p id="lock" class="note"></p>
+  <fieldset>
+    <legend data-i18n="adjust.position"></legend>
+    <button id="back" type="button" data-i18n="adjust.back"></button>
+    <button id="forward" type="button" data-i18n="adjust.forward"></button>
+    <button id="half" type="button" data-i18n="adjust.half"></button>
+  </fieldset>
+  <fieldset>
+    <legend data-i18n="adjust.tempo"></legend>
+    <button id="slower" type="button" data-i18n="adjust.slower" data-i18n-label="adjust.slower.label"></button>
+    <button id="faster" type="button" data-i18n="adjust.faster" data-i18n-label="adjust.faster.label"></button>
+  </fieldset>
+  <button id="auto" type="button" data-i18n="adjust.auto"></button>
+</dialog>
+
+<dialog id="settings" class="sheet" aria-labelledby="settingsTitle">
+  <div class="sheetHead">
+    <h2 id="settingsTitle" data-i18n="settings.title"></h2>
+    <button class="quiet" type="button" data-close data-i18n="action.close"></button>
+  </div>
+  <label class="field" for="device" data-i18n="settings.microphone"></label>
+  <select id="device" aria-describedby="deviceNote"></select>
+  <p id="deviceNote" class="note" data-i18n="settings.restart"></p>
+  <div class="level">
+    <label for="level" data-i18n="settings.level"></label>
+    <meter id="level" min="-70" max="0" low="-50" high="-3" optimum="-20" value="-70"></meter>
+    <span id="levelText"></span>
+  </div>
+  <details id="diagnostics">
+    <summary data-i18n="settings.diagnostics"></summary>
+    <p id="statsEmpty" class="note" data-i18n="settings.empty"></p>
     <dl id="stats"></dl>
   </details>
-</main>
+</dialog>
 </body>
 </html>

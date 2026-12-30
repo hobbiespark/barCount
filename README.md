@@ -34,9 +34,11 @@ Start the server, then open http://localhost:8123 in the browser.
 python poc/serve.py
 ```
 
-The page is in Korean, so the button labels are given in parentheses.
+The page is available in Korean and English. It follows the browser language, and you can change it at the top.
 
-1. Press Start listening ("듣기 시작") and allow the microphone. Audio is analyzed on your device only. It is never saved or sent anywhere.
+화면은 한국어와 영어로 볼 수 있습니다. 브라우저 언어를 따르며 위쪽에서 바꿀 수 있습니다.
+
+1. Press "Start listening" and allow the microphone. Audio is analyzed on your device only. It is never saved or sent anywhere.
 
    "듣기 시작"을 누르고 마이크를 허용합니다. 소리는 기기 안에서만 분석하며 저장하거나 보내지 않습니다.
 
@@ -44,18 +46,18 @@ The page is in Korean, so the button labels are given in parentheses.
 
    스피커로 음악을 틉니다. 5초쯤 뒤 카운트가 나옵니다.
 
-3. If beat 1 is wrong, press This is 1 ("지금이 1") on the 1 of the music. If beats 1 and 3 are swapped, press "1↔3".
+3. If beat 1 is wrong, press "This is 1" on the 1 of the music. If beats 1 and 3 are swapped, press "1↔3".
 
    첫 박이 틀리면 음악의 1에 맞춰 "지금이 1"을 누릅니다. 1박과 3박이 바뀐 것이면 "1↔3"으로 고칩니다.
 
-4. If it counts at half or double the tempo, press "템포 ×2" or "템포 ÷2".
+4. If it counts at half or double the tempo, open "Adjust" and press "×2" or "÷2".
 
-   템포를 절반이나 두 배로 세면 "템포 ×2"나 "템포 ÷2"를 누릅니다.
+   템포를 절반이나 두 배로 세면 "보정"을 열고 "×2"나 "÷2"를 누릅니다.
 
-5. Choose the song form ("곡의 구조") and press This is 1 ("지금이 1") on the first beat of a chorus or phrase. The page then shows how many bars are left until the next change.
-   With 32-bar AABA ("32마디 AABA"), press A1, A2, B or A3 to set the current section. The page does not detect the form from the audio.
+5. Choose the song form above the number and press "This is 1" on the first beat of a chorus or phrase. The page then shows how many bars are left until the next change.
+   With 32-bar AABA, press A1, A2, B or A3 to set the current section. The page does not detect the form from the audio.
 
-   "곡의 구조"를 고르고 코러스(또는 프레이즈)의 첫 박에서 "지금이 1"을 누르면, 다음 전환까지 남은 마디를 알려 줍니다.
+   숫자 위에서 곡의 구조를 고르고 코러스(또는 프레이즈)의 첫 박에서 "지금이 1"을 누르면, 다음 전환까지 남은 마디를 알려 줍니다.
    32마디 AABA에서는 A1, A2, B, A3을 눌러 지금 부분을 맞출 수 있습니다. 구조를 소리에서 스스로 알아내지는 않습니다.
 
 ### Open it on an Android phone / Android 폰에서 열기
@@ -86,6 +88,10 @@ http://localhost:8123/test/ 는 정답을 아는 합성 스윙 음원으로 엔�
 엔진이 망가지지 않았는지 보는 용도이며, 실제 음반의 정확도를 뜻하지는 않습니다.
 주소에 `?engine=cpu`를 붙이면 GPU 없이 돌립니다.
 
+http://localhost:8123/test/ui.html checks the Korean and English text and the song form positions. It finishes right away.
+
+http://localhost:8123/test/ui.html 은 한국어와 영어 문구, 곡의 구조 위치 계산을 확인합니다. 바로 끝납니다.
+
 ## Folder structure / 폴더 구성
 
 ```
@@ -97,6 +103,7 @@ poc/
   test/                             Tests with synthetic audio
   tools/                            Model conversion and runtime download
 docs/summary.md                     Project summary
+docs/ui-ux-implementation.md        UI benchmark and what the page adopted
 mictest/                            Android microphone test app (Java)
 ```
 
@@ -109,6 +116,7 @@ poc/
   test/                             합성 음원 시험
   tools/                            모델 변환, 실행 파일 받기
 docs/summary.md                     종합 정리 문서
+docs/ui-ux-implementation.md        UI 벤치마크와 화면에 반영한 것
 mictest/                            Android 수음 검증 앱 (Java)
 ```
 
@@ -144,7 +152,7 @@ It has not been built or run yet.
 실제 폰과 이어폰에서 어떤 입력 경로가 쓸 만한지 재는 Android 앱입니다. 이어폰 마이크를 쓰는 단계에서 필요합니다.
 아직 빌드와 실행을 확인하지 못했습니다.
 
-The app is also in Korean, so its labels are given in parentheses below.
+The app is in Korean, so its labels are given in parentheses below.
 
 ### What mictest checks / mictest가 확인하는 것
 

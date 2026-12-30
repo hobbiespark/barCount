@@ -150,6 +150,10 @@ src/io    spectrogram.js     model.js           estimate.js  clock.js    form.js
 
   **전환 예고**: 4, 8, 16마디 프레이즈, 12마디 블루스, 32마디 AABA를 고를 수 있습니다. 남은 마디를 보여 주고 2마디 전부터 강조합니다.
 
+- **Screen**: one large number, a map of the song form and the next change, in Korean and English. The benchmark and design choices are in [UI benchmark and what the POC page adopted](ui-ux-implementation.md).
+
+  **화면**: 큰 숫자 하나와 곡의 구조 지도, 다음 전환을 한국어와 영어로 보여 줍니다. 벤치마크와 설계 판단은 [UI 벤치마크와 POC 화면에 반영한 것](ui-ux-implementation.md)에 있습니다.
+
 - **When the song changes**: if the tempo changes or the music stops, the beat 1 and chorus position set for the previous song are dropped.
 
   **곡이 바뀔 때**: 템포가 달라지거나 조용해지면 앞 곡에 맞춘 첫 박과 코러스 위치를 버립니다.
@@ -208,9 +212,9 @@ The tests can be run again from `poc/test/`. The change notice and screen delay 
 
   **첫 박**: 자동 판단이 자주 틀립니다. 합성 음원은 첫 박의 단서가 약해 실제 곡보다 불리할 수 있어, 여기에 맞춰 조정하지 않았습니다.
 
-- **Half tempo**: this happened in the song without drums, and once at the start of a song with drums.
+- **Half tempo**: this happened in the song without drums, and at the start of some songs with drums. At 120 BPM it sometimes counted 60 at first and returned to 120 within about 15 seconds. "×2" under Adjust fixes it at once.
 
-  **템포 절반**: 드럼이 없는 곡에서 나타났고, 드럼이 있는 곡도 시작할 때 한 번 나타났습니다.
+  **템포 절반**: 드럼이 없는 곡에서 나타났고, 드럼이 있는 곡도 시작할 때 가끔 나타났습니다. 120 BPM 곡을 처음에 60으로 세다가 15초 안에 120으로 돌아온 경우가 있습니다. "보정"의 "×2"를 누르면 바로 고쳐집니다.
 
 - **Chorus start**: the user has to tap it. The current model reports only beats and beat 1, so automatic detection needs a different method.
 

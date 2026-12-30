@@ -7,24 +7,25 @@ const mod = (a, n) => ((a % n) + n) % n;
 
 /**
  * sections: the parts that make up one chorus. bars is the number of bars.
+ * unit: "phrase" or "chorus". The screen turns these keys into words in the selected language.
  * sections: 한 코러스를 이루는 부분. bars는 마디 수
+ * unit: "phrase"나 "chorus". 화면에서 고른 언어의 말로 바꿔 보여 준다.
  */
 export const FORMS = {
-  phrase8: { label: "8마디 프레이즈", sections: [{ name: "", bars: 8 }], unit: "프레이즈" },
+  phrase8: { sections: [{ name: "", bars: 8 }], unit: "phrase" },
   aaba: {
-    label: "32마디 AABA",
     sections: [
       { name: "A1", bars: 8 },
       { name: "A2", bars: 8 },
       { name: "B", bars: 8 },
       { name: "A3", bars: 8 },
     ],
-    unit: "코러스",
+    unit: "chorus",
   },
-  blues12: { label: "12마디 블루스, 부기우기", sections: [{ name: "", bars: 12 }], unit: "코러스" },
-  phrase4: { label: "4마디 프레이즈", sections: [{ name: "", bars: 4 }], unit: "프레이즈" },
-  phrase16: { label: "16마디 프레이즈", sections: [{ name: "", bars: 16 }], unit: "프레이즈" },
-  none: { label: "구조 없이 계속 세기", sections: [], unit: "" },
+  blues12: { sections: [{ name: "", bars: 12 }], unit: "chorus" },
+  phrase4: { sections: [{ name: "", bars: 4 }], unit: "phrase" },
+  phrase16: { sections: [{ name: "", bars: 16 }], unit: "phrase" },
+  none: { sections: [], unit: "" },
 };
 
 /**
@@ -50,7 +51,9 @@ export function locate(form, bar) {
     // 1 means the change comes on the next beat 1.
     // 1이면 다음 첫 박에서 바뀐다
     barsLeft: section.bars - rest,
-    next: last ? `새 ${form.unit}` : form.sections[index + 1].name,
+    // Empty when a new phrase or chorus starts next.
+    // 다음에 새 프레이즈나 코러스가 시작되면 빈 값
+    next: last ? "" : form.sections[index + 1].name,
     nextIsTop: last,
   };
 }
