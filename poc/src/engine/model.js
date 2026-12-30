@@ -10,9 +10,15 @@ import { N_MELS } from "./spectrogram.js";
 const root = new URL("../../", import.meta.url);
 const vendor = new URL("vendor/onnxruntime-web/", root);
 
+/**
+ * An error whose code the screen can translate.
+ * 화면에서 번역할 수 있도록 코드를 붙인 오류
+ */
+const failure = (code, message) => Object.assign(new Error(message), { code });
+
 async function fetchBuffer(path) {
   const response = await fetch(new URL(path, root));
-  if (!response.ok) throw new Error(`${path} 파일을 받지 못했습니다 (${response.status})`);
+  if (!response.ok) throw failure("modelFile", `Could not load ${path} (${response.status})`);
   return response.arrayBuffer();
 }
 
@@ -22,7 +28,7 @@ async function open(engine, model) {
   try {
     ort = await import(new URL(file, vendor).href);
   } catch {
-    throw new Error("ONNX Runtime 파일이 없습니다. python tools/get_runtime.py를 먼저 실행해 주세요.");
+    throw failure("runtimeMissing", "ONNX Runtime files are missing. Run python poc/tools/get_runtime.py first.");
   }
   ort.env.wasm.wasmPaths = vendor.href;
   ort.env.wasm.numThreads = 1;
@@ -38,7 +44,7 @@ async function open(engine, model) {
   // The first run is slow, so do it in advance. If the output is not a number, this device cannot be used.
   // 첫 실행은 느리므로 미리 돌린다. 값이 숫자가 아니면 이 장치에서는 쓸 수 없다.
   const { beat } = await runModel(new Float32Array(200 * N_MELS), 200);
-  if (!beat.every(Number.isFinite)) throw new Error("모델 계산 결과가 올바르지 않습니다");
+  if (!beat.every(Number.isFinite)) throw failure("modelOutput", "The model returned invalid values");
   return runModel;
 }
 
@@ -56,9 +62,9 @@ export async function loadModel(force) {
       return { engine: "gpu", runModel: await open("gpu", model), melWeights, options: {} };
     } catch (error) {
       if (force === "gpu") throw error;
-      console.warn("GPU로 모델을 열지 못해 CPU를 씁니다", error);
+      console.warn("Could not open the model on the GPU, using the CPU", error);
     }
-  } else if (force === "gpu") throw new Error("이 브라우저에서는 GPU를 쓸 수 없습니다");
+  } else if (force === "gpu") throw failure("noGpu", "This browser cannot use the GPU");
 
   // The CPU is slower, so shorten the listening window.
   // CPU는 느리므로 듣는 길이를 줄인다.

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>barCount UI test</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 1rem/1.5 "Malgun Gothic", system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+  .bad { color: #b3261e; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>barCount UI test</h1>
+<p id="status" role="status">Running</p>
+<ul id="list"></ul>
+<script type="module">
+  // Checks the screen text and the song form data without a microphone or the model.
+  // 마이크와 모델 없이 화면 문구와 곡의 구조 데이터를 확인한다.
+  import { FORMS, locate, barsToSection } from "../src/engine/form.js";
+  import { LOCALES, pickLocale } from "../src/ui/i18n/index.js";
+
+  const results = [];
+  const check = (name, problems) => results.push({ name, problems: [].concat(problems).filter(Boolean) });
+  const same = (actual, expected) => (JSON.stringify(actual) === JSON.stringify(expected) ? null : `${JSON.stringify(actual)} != ${JSON.stringify(expected)}`);
+
+  const { ko, en } = LOCALES;
+  const keys = new Set([...Object.keys(ko), ...Object.keys(en)]);
+  check("Every message exists in both languages", [...keys].filter((k) => !(k in ko) || !(k in en)));
+  check("Messages take arguments in both languages or in neither", [...keys].filter((k) => typeof ko[k] !== typeof en[k]));
+  check("English has no Korean text", Object.keys(en).filter((k) => /[가-힣]/.test(typeof en[k] === "function" ? en[k]({ unit: "phrase", name: "B", n: 2 }) : en[k])));
+  check("English plurals", [same(en["cue.left"]({ n: 1 }), "1 bar left"), same(en["cue.left"]({ n: 2 }), "2 bars left")]);
+
+  const page = new DOMParser().parseFromString(await (await fetch("../index.html")).text(), "text/html");
+  const script = await (await fetch("../src/ui/main.js")).text();
+  const used = [
+    ...[...page.querySelectorAll("[data-i18n]")].map((el) => el.dataset.i18n),
+    ...[...page.querySelectorAll("[data-i18n-label]")].map((el) => el.dataset.i18nLabel),
+    ...[...script.matchAll(/"((?:status|hint|count|bar|map|cue|action|form|adjust|lock|settings|level|error|warn|value)\.[\w.]+)"/g)].map((m) => m[1]),
+    ...[...script.matchAll(/setStat\("(\w+)"/g)].map((m) => `stat.${m[1]}`),
+    ...Object.keys(FORMS).map((key) => `form.${key}`),
+    ...["loading", "ready", "requesting", "detecting", "check", "counting", "silent", "error", "unsupported"].map((s) => `status.${s}`),
+  ];
+  check("Every message the page uses exists", used.filter((k) => !keys.has(k)));
+
+  check("Language choice", [
+    same(pickLocale("ko", ["en-US"]), "ko"),
+    same(pickLocale(null, ["fr-FR", "ko-KR", "en"]), "ko"),
+    same(pickLocale("xx", ["ja-JP"]), "en"),
+    same(pickLocale(null, []), "en"),
+  ]);
+
+  const at = (form, bar) => {
+    const { name, shownBar, barsLeft, next, nextIsTop } = locate(FORMS[form], bar);
+    return [name, shownBar, barsLeft, next, nextIsTop];
+  };
+  check("Position in the form", [
+    same(at("aaba", 0), ["A1", 1, 8, "A2", false]),
+    same(at("aaba", 15), ["A2", 8, 1, "B", false]),
+    same(at("aaba", 31), ["A3", 8, 1, "", true]),
+    same(at("aaba", 32), ["A1", 1, 8, "A2", false]),
+    same(at("blues12", 11), ["", 12, 1, "", true]),
+    same(at("phrase8", -1), ["", 8, 1, "", true]),
+    same(locate(FORMS.none, 120).shownBar, 121),
+    same(barsToSection(FORMS.aaba, 3, 2), 16),
+    same(barsToSection(FORMS.aaba, 19, 0), -16),
+  ]);
+
+  const failed = results.filter((r) => r.problems.length);
+  for (const { name, problems } of results) {
+    const li = document.createElement("li");
+    li.textContent = problems.length ? `${name}: ${problems.join(", ")}` : `${name}: OK`;
+    li.classList.toggle("bad", problems.length > 0);
+    document.getElementById("list").append(li);
+  }
+  document.getElementById("status").textContent = failed.length ? `${failed.length} of ${results.length} failed` : `All ${results.length} passed`;
+  window.results = { done: true, failed: failed.length };
+</script>
+</body>
+</html>

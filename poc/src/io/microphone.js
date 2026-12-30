@@ -7,9 +7,13 @@ const BLUETOOTH = /bluetooth|블루투스|hands-?free|핸즈프리|headset|헤�
 
 export const looksBluetooth = (label) => BLUETOOTH.test(label);
 
+/**
+ * Why the microphone cannot be used here ("insecure" or "unsupported"), or null.
+ * 여기서 마이크를 쓸 수 없는 이유("insecure"나 "unsupported"). 쓸 수 있으면 null
+ */
 export function unsupportedReason() {
-  if (!window.isSecureContext) return "마이크는 https 주소나 localhost에서만 쓸 수 있습니다.";
-  if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return "이 브라우저는 마이크 분석을 지원하지 않습니다. 최신 Chrome이나 Edge로 열어 주세요.";
+  if (!window.isSecureContext) return "insecure";
+  if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return "unsupported";
   return null;
 }
 
@@ -22,7 +26,7 @@ export async function listDevices() {
   const pick = (kind) =>
     devices
       .filter((d) => d.kind === kind && d.deviceId && d.deviceId !== "communications")
-      .map((d) => ({ id: d.deviceId, label: d.label || "이름 없는 장치" }));
+      .map((d) => ({ id: d.deviceId, label: d.label }));
   return { inputs: pick("audioinput"), outputs: pick("audiooutput") };
 }
 

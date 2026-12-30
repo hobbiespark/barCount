@@ -4,6 +4,10 @@
 import { loadModel } from "./model.js";
 import { Tracker } from "./tracker.js";
 
+function reportError(error) {
+  postMessage({ type: "error", code: error?.code, message: String(error?.message ?? error) });
+}
+
 let tracker = null;
 let busy = false;
 
@@ -12,7 +16,7 @@ const ready = loadModel().then(
     tracker = new Tracker(melWeights, runModel, options);
     postMessage({ type: "ready", engine });
   },
-  (error) => postMessage({ type: "error", message: String(error?.message ?? error) }),
+  reportError,
 );
 
 async function analyzeWhileDue() {
@@ -21,7 +25,7 @@ async function analyzeWhileDue() {
   try {
     while (tracker.due) postMessage({ type: "analysis", ...(await tracker.analyze()) });
   } catch (error) {
-    postMessage({ type: "error", message: String(error?.message ?? error) });
+    reportError(error);
   } finally {
     busy = false;
   }
