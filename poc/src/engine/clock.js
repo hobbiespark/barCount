@@ -36,6 +36,10 @@ export const AGREE_TO_CHANGE_OCTAVE_FAST = 6;
 // Seconds.
 // 초
 const LOST_AFTER = 8;
+// The evidence for beat 1 fades by this factor per EVIDENCE_STEP seconds of music, whatever the inference interval is.
+// 첫 박의 근거는 추론 간격과 상관없이 음악 EVIDENCE_STEP초마다 이 비율로 줄어든다.
+const EVIDENCE_DECAY = 0.85;
+const EVIDENCE_STEP = 0.5;
 
 // Transition events kept for the opt-in tuning log. Bounded so a caller that never drains cannot grow memory.
 // 옵트인 조정 기록으로 넘길 전환 이벤트. 받아 가지 않는 호출자가 있어도 메모리가 늘지 않게 상한을 둔다.
@@ -69,7 +73,7 @@ export class BeatClock {
     // Beat number of the first beat of bar 1.
     // 1마디 첫 박의 번호
     this.barStart = 0;
-    this.evidence = [0, 0, 0, 0];
+    this.#clearEvidence();
     // Whether the user has set beat 1.
     // 사용자가 첫 박을 정했는가
     this.barLocked = false;
@@ -161,7 +165,7 @@ export class BeatClock {
       const octaveReached =
         this.octaveVotes >= AGREE_TO_CHANGE_OCTAVE || (fast && this.octaveHighVotes >= AGREE_TO_CHANGE_OCTAVE_FAST);
       if (octaveReached) this.#changeOctave(2 ** -octave, now, "auto", est.confidence);
-      this.#collectDownbeats(est);
+      this.#collectDownbeats(est, now);
       return;
     }
 
@@ -197,13 +201,13 @@ export class BeatClock {
     this.period = est.period;
     this.anchorTime = time;
     this.anchorIndex = 0;
-    this.evidence = [0, 0, 0, 0];
+    this.#clearEvidence();
     this.pending = null;
     this.lastGood = now;
     this.goodVotes = 0;
     this.settled = false;
     this.octaveHighVotes = 0;
-    this.#collectDownbeats(est);
+    this.#collectDownbeats(est, now);
     this.barStart = this.#bestPhase();
     // Start counting from 1 at the next bar.
     // 카운트는 다음에 오는 마디부터 1로 센다.
@@ -238,11 +242,11 @@ export class BeatClock {
     this.anchorIndex = 0;
     this.pending = null;
     this.lastGood = now;
-    this.evidence = [0, 0, 0, 0];
+    this.#clearEvidence();
     this.goodVotes = 0;
     this.settled = false;
     this.barStart = -Math.round(oldPosition);
-    this.#collectDownbeats(est);
+    this.#collectDownbeats(est, now);
     if (!this.barLocked) {
       const phase = this.#bestPhase();
       // First beat of the current bar (0 or less).
@@ -278,7 +282,7 @@ export class BeatClock {
     this.octaveHighVotes = 0;
     this.goodVotes = 0;
     this.settled = false;
-    this.evidence = [0, 0, 0, 0];
+    this.#clearEvidence();
     if (source === "auto") {
       this.#emit("barcount.clock.octave_change", {
         at: round(time, 2),
@@ -291,13 +295,24 @@ export class BeatClock {
     }
   }
 
-  #collectDownbeats(est) {
-    for (let i = 0; i < BEATS; i++) this.evidence[i] *= 0.85;
+  #clearEvidence() {
+    this.evidence = [0, 0, 0, 0];
+    this.evidenceAt = null;
+  }
+
+  #collectDownbeats(est, now) {
+    // Estimates share most of their 10 s window. At the fast interval each one adds and fades half as much, so the
+    // clock remembers the same length of music as at 0.5 s. An estimate never counts for more than one step.
+    // 추정끼리는 10초 창의 대부분이 겹친다. 빠른 간격에서는 한 번에 더하고 줄이는 양도 절반이라,
+    // 0.5초 간격일 때와 같은 길이의 음악을 기억한다. 추정 하나는 한 단계보다 크게 세지 않는다.
+    const step = this.evidenceAt === null ? 1 : Math.min(1, Math.max(0, (now - this.evidenceAt) / EVIDENCE_STEP));
+    this.evidenceAt = now;
+    for (let i = 0; i < BEATS; i++) this.evidence[i] *= EVIDENCE_DECAY ** step;
     for (const { time, downbeat } of est.beats) {
       const position = this.indexAt(time);
       const index = Math.round(position);
       if (Math.abs(position - index) > 0.2) continue;
-      this.evidence[mod(index, BEATS)] += downbeat;
+      this.evidence[mod(index, BEATS)] += downbeat * step;
     }
     if (this.barLocked) return;
     const best = this.#bestPhase();
