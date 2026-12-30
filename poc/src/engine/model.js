@@ -1,0 +1,58 @@
+// ONNX Runtime Web으로 모델을 연다. 작업자와 시험 페이지에서 함께 쓴다.
+// GPU(WebGPU)를 먼저 쓰고, 안 되면 CPU로 내려간다.
+// CPU는 한 스레드만 쓴다. 작업자 안에서 여러 스레드를 켜면 준비 단계에서 멈추는 환경이 있었다.
+
+import { N_MELS } from "./spectrogram.js";
+
+const root = new URL("../../", import.meta.url);
+const vendor = new URL("vendor/onnxruntime-web/", root);
+
+async function fetchBuffer(path) {
+  const response = await fetch(new URL(path, root));
+  if (!response.ok) throw new Error(`${path} 파일을 받지 못했습니다 (${response.status})`);
+  return response.arrayBuffer();
+}
+
+async function open(engine, model) {
+  const file = engine === "gpu" ? "ort.webgpu.min.mjs" : "ort.wasm.min.mjs";
+  let ort;
+  try {
+    ort = await import(new URL(file, vendor).href);
+  } catch {
+    throw new Error("ONNX Runtime 파일이 없습니다. python tools/get_runtime.py를 먼저 실행해 주세요.");
+  }
+  ort.env.wasm.wasmPaths = vendor.href;
+  ort.env.wasm.numThreads = 1;
+  ort.env.logLevel = "error";
+  const session = await ort.InferenceSession.create(model, { executionProviders: [engine === "gpu" ? "webgpu" : "wasm"] });
+
+  async function runModel(data, frames) {
+    const input = new ort.Tensor("float32", data, [1, frames, N_MELS]);
+    const output = await session.run({ spect: input });
+    return { beat: output.beat.data, downbeat: output.downbeat.data };
+  }
+
+  // 첫 실행은 느리므로 미리 돌린다. 값이 숫자가 아니면 이 장치에서는 쓸 수 없다.
+  const { beat } = await runModel(new Float32Array(200 * N_MELS), 200);
+  if (!beat.every(Number.isFinite)) throw new Error("모델 계산 결과가 올바르지 않습니다");
+  return runModel;
+}
+
+/** @param {"gpu"|"cpu"|undefined} force 시험할 때 한쪽만 쓰게 한다 */
+export async function loadModel(force) {
+  const [model, mel] = await Promise.all([fetchBuffer("model/beat_this_small.onnx"), fetchBuffer("model/mel_filterbank.bin")]);
+  const melWeights = new Float32Array(mel);
+
+  const adapter = force === "cpu" ? null : await navigator.gpu?.requestAdapter().catch(() => null);
+  if (adapter && !adapter.info?.isFallbackAdapter) {
+    try {
+      return { engine: "gpu", runModel: await open("gpu", model), melWeights, options: {} };
+    } catch (error) {
+      if (force === "gpu") throw error;
+      console.warn("GPU로 모델을 열지 못해 CPU를 씁니다", error);
+    }
+  } else if (force === "gpu") throw new Error("이 브라우저에서는 GPU를 쓸 수 없습니다");
+
+  // CPU는 느리므로 듣는 길이를 줄인다.
+  return { engine: "cpu", runModel: await open("cpu", model), melWeights, options: { windowSeconds: 6, intervalSeconds: 0.75 } };
+}

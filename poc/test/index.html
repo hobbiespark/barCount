@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>barCount 엔진 시험</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 1rem/1.5 "Malgun Gothic", system-ui, sans-serif; max-width: 64rem; margin: 2rem auto; padding: 0 1rem; word-break: keep-all; }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 0.4rem 0.6rem; border-bottom: 1px solid #ccc; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  .bad { color: #b3261e; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>barCount 엔진 시험</h1>
+<p>정답을 아는 합성 스윙 음원으로 엔진 전체를 시험합니다. 실제 음반의 정확도를 뜻하지는 않습니다. "고친 뒤 유지"는 9초 뒤에 "지금이 1"(템포가 틀렸으면 템포 버튼도)을 누른 다음 박과 마디 번호가 끝까지 맞은 비율입니다.</p>
+<p id="status" role="status">준비 중</p>
+<div class="wrap">
+<table>
+  <thead><tr><th>음원</th><th>BPM</th><th>찾은 BPM</th><th>카운트 시작</th><th>템포 맞음</th><th>박 맞음</th><th>첫 박 맞음 (자동)</th><th>고친 뒤 유지</th><th>모델 실행</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+</div>
+<script type="module">
+  // 주소에 ?engine=cpu&window=6처럼 붙이면 실행 장치와 모델이 듣는 길이를 바꿔 시험한다.
+  const params = new URLSearchParams(location.search);
+  const options = {};
+  if (params.has("window")) options.windowSeconds = Number(params.get("window"));
+  if (params.has("interval")) options.intervalSeconds = Number(params.get("interval"));
+  const seconds = Number(params.get("seconds") ?? 24);
+  const songs = [
+    { name: "블루스 셔플", bpm: 80 },
+    { name: "느린 린디합", bpm: 120, seed: 11 },
+    { name: "린디합, 마이크 흉내", bpm: 160, seed: 5, room: true },
+    { name: "부기우기, 템포 흔들림", bpm: 170, seed: 9, drift: 0.015 },
+    { name: "발보아", bpm: 200, seed: 3 },
+    { name: "발보아, 마이크 흉내", bpm: 225, seed: 8, room: true },
+    { name: "아주 빠른 스윙", bpm: 255, seed: 4 },
+    { name: "드럼 없음", bpm: 140, seed: 6, drums: false },
+  ]
+    .filter((song) => song.name.includes(params.get("song") ?? ""))
+    .map((song) => ({ seconds, ...song }));
+
+  const percent = (v) => `${Math.round(v * 100)}%`;
+  window.results = { options, songs: [], done: false };
+  const started = performance.now();
+  const worker = new Worker("worker.js", { type: "module" });
+  worker.onerror = (e) => (document.getElementById("status").textContent = window.results.error = e.message || "작업자 오류");
+  worker.onmessage = ({ data }) => {
+    if (data.type === "info") Object.assign(window.results, { engine: data.engine, melError: data.melError });
+    if (data.type === "error") window.results.error = data.message;
+    if (data.type === "song") {
+      const r = data.result;
+      window.results.songs.push(r);
+      const row = document.getElementById("rows").insertRow();
+      const cells = [r.name, r.bpm, r.foundBpm, r.firstCount ? `${r.firstCount.toFixed(1)}초` : "못 함", percent(r.tempo), percent(r.beat), percent(r.bar), percent(r.held), `${Math.round(r.modelMs)} ms`];
+      cells.forEach((text, i) => {
+        const cell = row.insertCell();
+        cell.textContent = text;
+        if (i >= 4 && i <= 7 && parseInt(text) < 80) cell.className = "bad";
+      });
+    }
+    if (data.type === "done") window.results.done = true;
+    const { engine, melError, error, done } = window.results;
+    document.getElementById("status").textContent = error
+      ? `오류: ${error}`
+      : `${done ? "끝" : "시험 중"} (${Math.round((performance.now() - started) / 1000)}초), ${engine ?? "?"}, 전처리 최대 오차 ${melError?.toExponential(1)}`;
+  };
+  worker.postMessage({ songs, options, engine: params.get("engine") ?? undefined });
+</script>
+</body>
+</html>
