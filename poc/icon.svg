@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>BarCount</title>
+  <rect width="64" height="64" rx="14" fill="#0F172A"/>
+  <rect x="7" y="14" width="4.2" height="36" rx="2.1" fill="#C4FA87"/>
+  <rect x="13.2" y="34" width="4.2" height="16" rx="2.1" fill="#F8FAFC"/>
+  <rect x="19.4" y="28" width="4.2" height="22" rx="2.1" fill="#F8FAFC"/>
+  <rect x="25.6" y="34" width="4.2" height="16" rx="2.1" fill="#F8FAFC"/>
+  <rect x="34.2" y="22" width="4.2" height="28" rx="2.1" fill="#C4FA87"/>
+  <rect x="40.4" y="34" width="4.2" height="16" rx="2.1" fill="#F8FAFC"/>
+  <rect x="46.6" y="28" width="4.2" height="22" rx="2.1" fill="#F8FAFC"/>
+  <rect x="52.8" y="34" width="4.2" height="16" rx="2.1" fill="#F8FAFC"/>
+</svg>
