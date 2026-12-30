@@ -236,15 +236,21 @@ export class BeatClock {
   // --- 사용자 조작 ---
 
   /**
-   * "This is 1": makes the beat nearest to the press the first beat of bar 1.
-   * "지금이 1": 누른 순간에 가장 가까운 박을 1마디의 첫 박으로 삼는다.
+   * Marks the nearest beat as the first beat of bar 1. Set formSet=false for beat-only correction.
+   * 누른 순간에 가장 가까운 박을 1마디의 첫 박으로 삼는다. 첫 박만 맞출 때는 formSet=false.
    */
-  markOne(time) {
+  markOne(time, formSet = true) {
     if (!this.running) return false;
     this.barStart = Math.round(this.indexAt(time));
     this.barLocked = true;
-    this.formSet = true;
+    this.formSet = formSet;
     return true;
+  }
+
+  // A changed form or timing correction requires a new structural anchor.
+  // 구조나 박 위치가 바뀌면 구조 시작점을 다시 맞춰야 한다.
+  clearForm() {
+    this.formSet = false;
   }
 
   /**

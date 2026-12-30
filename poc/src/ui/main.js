@@ -1,12 +1,12 @@
 import { BeatClock } from "../engine/clock.js";
-import { FORMS, locate, barsToSection } from "../engine/form.js";
+import { FORMS, locate } from "../engine/form.js";
 import { SAMPLE_RATE } from "../engine/spectrogram.js";
 import { Microphone, listDevices, looksBluetooth, unsupportedReason } from "../io/microphone.js";
 import { LOCALES, LOCALE_NAMES, initLocale, setLocale, t, translatePage } from "./i18n/index.js";
 
 const $ = (id) => document.getElementById(id);
 const beatCells = [...$("beats").children];
-const correctionButtons = ["one", "swap", "openAdjust", "back", "forward", "half", "slower", "faster", "auto"].map($);
+const correctionButtons = ["one", "formStart", "swap", "openAdjust", "back", "forward", "half", "slower", "faster", "auto"].map($);
 
 const clock = new BeatClock();
 let form = FORMS.phrase8;
@@ -64,6 +64,9 @@ function renderState() {
 
   for (const button of correctionButtons) button.disabled = !running;
   $("fixes").hidden = !listening;
+  $("formStart").hidden = !form.unit;
+  $("fixes").classList.toggle("free", !form.unit);
+  setText("formStart", form.unit ? t("action.formStart", { unit: form.unit }) : "");
   if (!running && $("adjust").open) $("adjust").close();
   const locks = [clock.barLocked && "lock.bar", clock.tempoLocked && "lock.tempo", clock.halfShift && "lock.half"].filter(Boolean);
   setText("lock", (locks.length ? locks : ["lock.none"]).map((id) => t(id)).join(", "));
@@ -97,7 +100,7 @@ function buildMap() {
         name.textContent = section.name;
         box.append(name);
         box.setAttribute("aria-label", t("map.choose", { name: section.name }));
-        box.addEventListener("click", () => correct(() => chooseSection(i)));
+        bindTimedButton(box, () => correct(() => chooseSection(i)));
       }
       const cells = document.createElement("div");
       cells.className = "cells";
@@ -109,8 +112,10 @@ function buildMap() {
 }
 
 function chooseSection(i) {
-  const count = clock.countAt(microphone.time);
-  if (count) clock.shiftBars(barsToSection(form, count.bar, i));
+  if (clock.markOne(microphone.time)) {
+    // Mark the first beat of the selected section, not an unknown relative bar.
+    clock.shiftBars(form.sections.slice(0, i).reduce((sum, section) => sum + section.bars, 0));
+  }
 }
 
 function renderMap(place, aligned) {
@@ -120,9 +125,9 @@ function renderMap(place, aligned) {
       box.disabled = !place;
       box.setAttribute("aria-pressed", String(aligned && place.index === i));
     }
-    // Without a starting point the section is unknown, so show no position on a map with several sections.
-    // 시작점을 모르면 어느 부분인지 알 수 없으므로, 부분이 여럿이면 위치를 표시하지 않는다.
-    const known = !!place && (aligned || form.sections.length === 1);
+    // Without a structural anchor, no map position is known.
+    // 구조 시작점을 모르면 지도에 위치를 표시하지 않는다.
+    const known = !!place && aligned;
     [...box.querySelector(".cells").children].forEach((cell, bar) => {
       const here = known && i === place.index;
       cell.classList.toggle("now", here && bar + 1 === place.shownBar);
@@ -164,7 +169,7 @@ function renderCount() {
   $("count").classList.toggle("first", count?.beat === 1);
   $("count").classList.toggle("idle", !count);
   beatCells.forEach((cell, i) => cell.classList.toggle("on", count?.beat === i + 1));
-  setText("bar", !place ? "" : aligned && place.bars ? t("bar.of", { bar: place.shownBar, total: place.bars }) : t("bar.open", { bar: place.shownBar }));
+  setText("bar", !place ? "" : aligned && place.bars ? t("bar.of", { bar: place.shownBar, total: place.bars }) : t(form.unit ? "bar.open" : "bar.free", { bar: place.shownBar }));
   renderMap(place, aligned);
   renderCue(place, aligned);
 }
@@ -373,18 +378,29 @@ function correct(action) {
   renderState();
 }
 
-const markOne = () => correct(() => clock.markOne(microphone.time));
+const markOne = () => correct(() => clock.markOne(microphone.time, false));
+const markForm = () => correct(() => clock.markOne(microphone.time));
+
+function correctTiming(action) {
+  correct(() => {
+    action();
+    clock.clearForm();
+  });
+}
 
 // This button is pressed in time with the beat, so react on touch, not on release.
 // 박에 맞춰 누르는 버튼이므로 손을 뗄 때가 아니라 닿는 순간에 반응한다.
-$("one").addEventListener("pointerdown", (event) => {
-  if (event.button === 0) markOne();
-});
-$("one").addEventListener("click", (event) => {
-  // Pressed with the keyboard.
-  // 키보드로 누른 경우
-  if (event.detail === 0) markOne();
-});
+function bindTimedButton(button, action) {
+  button.addEventListener("pointerdown", (event) => {
+    if (!button.disabled && event.button === 0) action();
+  });
+  button.addEventListener("click", (event) => {
+    // Keyboard and assistive technology activation.
+    if (!button.disabled && event.detail === 0) action();
+  });
+}
+bindTimedButton($("one"), markOne);
+bindTimedButton($("formStart"), markForm);
 document.addEventListener("keydown", (event) => {
   if (event.key !== "1" || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
   // In a list, typing 1 picks an option.
@@ -393,12 +409,12 @@ document.addEventListener("keydown", (event) => {
   markOne();
 });
 
-$("swap").addEventListener("click", () => correct(() => clock.shiftBeat(2)));
-$("back").addEventListener("click", () => correct(() => clock.shiftBeat(1)));
-$("forward").addEventListener("click", () => correct(() => clock.shiftBeat(-1)));
-$("half").addEventListener("click", () => correct(() => clock.shiftHalf()));
-$("slower").addEventListener("click", () => correct(() => clock.scaleTempo(0.5, microphone.time)));
-$("faster").addEventListener("click", () => correct(() => clock.scaleTempo(2, microphone.time)));
+$("swap").addEventListener("click", () => correctTiming(() => clock.shiftBeat(2)));
+$("back").addEventListener("click", () => correctTiming(() => clock.shiftBeat(1)));
+$("forward").addEventListener("click", () => correctTiming(() => clock.shiftBeat(-1)));
+$("half").addEventListener("click", () => correctTiming(() => clock.shiftHalf()));
+$("slower").addEventListener("click", () => correctTiming(() => clock.scaleTempo(0.5, microphone.time)));
+$("faster").addEventListener("click", () => correctTiming(() => clock.scaleTempo(2, microphone.time)));
 $("auto").addEventListener("click", () => correct(() => clock.releaseLocks()));
 
 $("openAdjust").addEventListener("click", () => $("adjust").showModal());
@@ -419,8 +435,9 @@ $("diagnostics").addEventListener("toggle", renderStats);
 
 $("form").addEventListener("change", () => {
   form = FORMS[$("form").value];
+  clock.clearForm();
   buildMap();
-  renderCount();
+  renderState();
 });
 $("device").addEventListener("change", async () => {
   if (!listening) return;

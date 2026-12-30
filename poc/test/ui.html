@@ -17,6 +17,7 @@
 <script type="module">
   // Checks the screen text and the song form data without a microphone or the model.
   // 마이크와 모델 없이 화면 문구와 곡의 구조 데이터를 확인한다.
+  import { BeatClock } from "../src/engine/clock.js";
   import { FORMS, locate, barsToSection } from "../src/engine/form.js";
   import { LOCALES, pickLocale } from "../src/ui/i18n/index.js";
 
@@ -64,6 +65,23 @@
     same(locate(FORMS.none, 120).shownBar, 121),
     same(barsToSection(FORMS.aaba, 3, 2), 16),
     same(barsToSection(FORMS.aaba, 19, 0), -16),
+  ]);
+
+  const clock = new BeatClock();
+  clock.running = true;
+  clock.period = 0.5;
+  clock.markOne(4, false);
+  const beatOnly = [clock.barLocked, clock.formSet, clock.countAt(4).beat];
+  clock.markOne(4);
+  const formStart = [clock.formSet, clock.countAt(4).bar, clock.countAt(4).beat];
+  clock.shiftBars(16);
+  const sectionStart = locate(FORMS.aaba, clock.countAt(4).bar);
+  clock.clearForm();
+  check("Beat-only correction and structural anchor are independent", [
+    same(beatOnly, [true, false, 1]),
+    same(formStart, [true, 0, 1]),
+    same([sectionStart.name, sectionStart.shownBar], ["B", 1]),
+    same([clock.formSet, clock.barLocked, clock.countAt(4).beat], [false, true, 1]),
   ]);
 
   const failed = results.filter((r) => r.problems.length);
