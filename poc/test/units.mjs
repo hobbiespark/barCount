@@ -609,7 +609,7 @@ test("Labels: the beat delta always stays between -2 and 1", () => {
     for (let to = 1; to <= 4; to++) {
       const { deltaBeats } = correctionDelta("firstBeat", state(from), state(to));
       assert.ok(deltaBeats >= -2 && deltaBeats <= 1, `${from}->${to}: ${deltaBeats}`);
-      assert.equal((from + deltaBeats - to) % 4, 0);
+      assert.equal(Math.abs(from + deltaBeats - to) % 4, 0);
     }
 });
 
