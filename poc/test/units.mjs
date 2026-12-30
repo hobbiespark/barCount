@@ -30,6 +30,7 @@ import {
   EVENTS_KEY,
   sanitizePayload,
 } from "../src/telemetry/logger.js";
+import { clockError, correctionDelta } from "../src/telemetry/labels.js";
 import en from "../src/ui/i18n/en.js";
 import ko from "../src/ui/i18n/ko.js";
 
@@ -573,6 +574,72 @@ test("Telemetry: audio, spectrogram, device and free-text fields are never store
   }
   assert.equal(e.payload.samples, undefined);
   assert.equal(e.payload.rmsSummary, 0.0812);
+});
+
+// --- Correction labels ---
+// --- 보정 라벨 ---
+
+const countState = (clock, time) => {
+  const { bar, beat } = clock.countAt(time);
+  return { bpm: clock.bpm, period: clock.period, bar, beat, halfShift: clock.halfShift };
+};
+const runningClock = () => {
+  const clock = new BeatClock();
+  Object.assign(clock, { running: true, period: 0.5, anchorTime: 0, anchorIndex: 0, barStart: 0 });
+  return clock;
+};
+
+test("Labels: marking beat 1 late in a song gives a beat delta, not the bar renumbering", () => {
+  const clock = runningClock();
+  const time = 75.05;
+  const before = countState(clock, time);
+  clock.markOne(time, false);
+  const label = correctionDelta("firstBeat", before, countState(clock, time));
+  assert.equal(before.beat, 3);
+  assert.equal(label.estimatedBar, 37);
+  assert.equal(label.correctedBar, 0);
+  assert.equal(label.correctedBeat, 1);
+  assert.equal(label.deltaBeats, -2);
+  assert.equal(label.deltaMs, -1000);
+});
+
+test("Labels: the beat delta always stays between -2 and 1", () => {
+  const state = (beat) => ({ bpm: 120, period: 0.5, bar: 0, beat, halfShift: false });
+  for (let from = 1; from <= 4; from++)
+    for (let to = 1; to <= 4; to++) {
+      const { deltaBeats } = correctionDelta("firstBeat", state(from), state(to));
+      assert.ok(deltaBeats >= -2 && deltaBeats <= 1, `${from}->${to}: ${deltaBeats}`);
+      assert.equal(Math.abs(from + deltaBeats - to) % 4, 0);
+    }
+});
+
+test("Labels: a tempo change has a bpm delta and no beat delta", () => {
+  const clock = runningClock();
+  const before = countState(clock, 1.6);
+  clock.scaleTempo(2, 1.6);
+  const label = correctionDelta("tempo", before, countState(clock, 1.6));
+  assert.equal(label.deltaBpm, 120);
+  assert.equal(label.deltaBeats, null);
+  assert.equal(label.deltaMs, null);
+});
+
+test("Labels: a refused tempo change or a stopped clock is not a label", () => {
+  const clock = runningClock();
+  clock.period = 0.25;
+  const before = countState(clock, 1);
+  clock.scaleTempo(2, 1); // 480 BPM is out of range / 범위를 벗어난다
+  assert.equal(correctionDelta("tempo", before, countState(clock, 1)), null);
+  assert.equal(correctionDelta("firstBeat", { bpm: null }, { bpm: null }), null);
+});
+
+test("Labels: a half shift is half a beat and does not show up as a clock error", () => {
+  const clock = runningClock();
+  const estimate = { time: 10.02, period: 0.5 };
+  assert.equal(clockError(estimate, clock), 0.02);
+  const before = countState(clock, 10);
+  clock.shiftHalf();
+  assert.equal(correctionDelta("halfShift", before, countState(clock, 10)).deltaBeats, 0.5);
+  assert.equal(clockError(estimate, clock), 0.02);
 });
 
 // --- Page text (same checks as test/ui.html, without a browser) ---
