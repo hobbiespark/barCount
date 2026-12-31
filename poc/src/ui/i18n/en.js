@@ -48,10 +48,18 @@ export default {
   "action.close": "Close",
 
   "form.label": "Song form",
+  "form.auto": "Auto find · suggestions only",
+  "form.searchIdle": ({ current }) => `Start listening to find the song form. Current: ${current}`,
+  "form.searchListening": ({ current }) => `Checking for 8- and 12-bar repeats · Current: ${current}`,
+  "form.searchWeak": ({ current }) => `No clear repeat yet. Current: ${current}`,
+  "form.searchManual": ({ current }) => `Manual correction takes priority · Current: ${current}`,
+  "form.searchProposal": ({ bars, current, strong }) => `${bars}-bar suggestion · ${strong ? "strong evidence" : "likely"} · Current: ${current}`,
+  "form.searchAccept": ({ bars }) => `Use ${bars}-bar phrase`,
   "form.phrase8": "8-bar phrase",
   "form.aaba": "32-bar AABA",
   "form.blues12": "12-bar blues, boogie-woogie",
   "form.phrase4": "4-bar phrase",
+  "form.phrase12": "12-bar phrase",
   "form.phrase16": "16-bar phrase",
   "form.none": "No form, keep counting",
 

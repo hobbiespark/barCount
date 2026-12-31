@@ -20,7 +20,10 @@ import {
 } from "../src/engine/clock.js";
 import { Tracker, DEFAULTS } from "../src/engine/tracker.js";
 import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS } from "../src/engine/phase-compensator.js";
-import { SAMPLE_RATE, N_MELS } from "../src/engine/spectrogram.js";
+import { FPS, HOP, MelBank, RollingSpectrogram, SAMPLE_RATE, N_MELS } from "../src/engine/spectrogram.js";
+import { FormBarFeatures, FormFrameFeatures } from "../src/engine/form-features.js";
+import { PhraseEstimator } from "../src/engine/form-estimator.js";
+import { synthSwing } from "./swing-synth.js";
 import {
   TelemetryLog,
   EVENTS,
@@ -702,7 +705,7 @@ test("i18n: every message exists in both languages and matches usage", async () 
     ...[...page.matchAll(/data-i18n-label="([^"]+)"/g)].map((m) => m[1]),
     ...[...script.matchAll(/"((?:status|hint|count|bar|map|cue|action|form|adjust|lock|settings|level|error|warn|value)\.[\w.]+)"/g)].map((m) => m[1]),
     ...[...script.matchAll(/setStat\("(\w+)"/g)].map((m) => `stat.${m[1]}`),
-    ...["phrase8", "aaba", "blues12", "phrase4", "phrase16", "none"].map((key) => `form.${key}`),
+    ...["auto", "phrase8", "aaba", "blues12", "phrase4", "phrase12", "phrase16", "none"].map((key) => `form.${key}`),
     ...["loading", "ready", "requesting", "detecting", "check", "counting", "silent", "error", "unsupported"].map((s) => `status.${s}`),
   ];
   const missing = used.filter((k) => !keys.has(k));
@@ -799,6 +802,80 @@ test("Duplicate taps are suppressed for 120 ms", () => {
   assert.equal(isDuplicateTap(1000, -Infinity), false);
   assert.equal(isDuplicateTap(1119, 1000), true);
   assert.equal(isDuplicateTap(1120, 1000), false);
+});
+
+const featureBar = (index, length) => ({
+  index,
+  chroma: Array.from({ length: 12 }, (_, note) => Number(note === index % length)),
+  energy: [0.5, 0.3, 0.2],
+  accent: index % length === 0 ? 0.9 : 0.2,
+});
+
+test("Phrase finder waits for repeat evidence and proposes 8 or 12 bars at an even bar boundary", () => {
+  for (const length of [8, 12]) {
+    const estimator = new PhraseEstimator();
+    for (let index = 0; index < 16; index++) {
+      assert.notEqual(estimator.add(featureBar(index, length)).status, "proposal");
+    }
+    const proposal = estimator.add(featureBar(16, length));
+    assert.equal(proposal.status, "proposal");
+    assert.equal(proposal.phraseBars, length);
+    assert.equal(proposal.atBar, 17);
+    assert.equal(proposal.boundary, Math.floor(17 / length) * length);
+    assert.ok(proposal.confidence >= 0.65);
+  }
+});
+
+test("Ambiguous repeats stay weak and a manual correction suppresses 32 complete bars", () => {
+  const estimator = new PhraseEstimator();
+  for (let index = 0; index < 24; index++) {
+    const result = estimator.add(featureBar(index, 4));
+    assert.notEqual(result.status, "proposal");
+    if (index >= 15) assert.equal(result.status, "weak");
+  }
+  estimator.manualCorrection();
+  for (let index = 0; index < 32; index++) {
+    assert.equal(estimator.add(featureBar(index, 8)).status, "manual");
+  }
+  assert.equal(estimator.add(featureBar(32, 8)).status, "collecting");
+  assert.equal(estimator.add(featureBar(33, 8)).status, "proposal");
+  assert.equal(estimator.add(featureBar(36, 8)).status, "collecting");
+});
+
+test("A confidence dip keeps the history but cannot publish a candidate", () => {
+  const estimator = new PhraseEstimator();
+  for (let index = 0; index < 16; index++) estimator.add(featureBar(index, 8));
+  assert.equal(estimator.add(featureBar(16, 8), false).status, "weak");
+  assert.equal(estimator.add(featureBar(17, 8), true).status, "proposal");
+});
+
+test("Mel features produce repeat candidates for synthetic 8- and 12-bar swing", async () => {
+  const bytes = await readFile(join(here, "../model/mel_filterbank.bin"));
+  const melBank = new MelBank(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4));
+  const bpm = 160;
+  const period = 60 / bpm;
+  const lead = 0.6;
+  for (const length of [8, 12]) {
+    const { samples } = synthSwing({ bpm, seconds: lead + period * 4 * 37, lead, phraseBars: length });
+    const spectrum = new RollingSpectrogram(melBank, FPS * 2);
+    const frames = new FormFrameFeatures(melBank);
+    const collector = new FormBarFeatures();
+    const estimator = new PhraseEstimator();
+    const proposals = [];
+    for (let i = 0; i < samples.length; i += HOP * 10) {
+      spectrum.push(samples.subarray(i, i + HOP * 10));
+      const latest = frames.read(spectrum.frames);
+      for (const bar of collector.push(latest, lead, period)) {
+        const result = estimator.add(bar);
+        if (result.status === "proposal") proposals.push(result);
+      }
+    }
+    assert.ok(proposals.some(result => result.phraseBars === length), `${length} bars`);
+    assert.ok(proposals.every(result => !(result.boundary % 2) && result.boundary <= result.atBar));
+    assert.equal(proposals.at(-1).phraseBars, length);
+    const matches = proposals.filter(result => result.phraseBars === length && result.boundary % length === 0);
+    assert.ok(matches.length / proposals.length >= 0.8, `${length}-bar fixture boundary matches`);
+  }
 });
 
 // --- Runner ---

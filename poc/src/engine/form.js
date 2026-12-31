@@ -1,7 +1,7 @@
 // Finds the current position in the song form (chorus and phrases) and the number of bars left until the next change.
-// The user sets the starting point. The form is not detected from the audio.
+// The user sets the starting point. The phrase finder only suggests a length.
 // 곡의 구조(코러스와 프레이즈)에서 지금 자리와 다음 전환까지 남은 마디를 구한다.
-// 시작점은 사용자가 정한다. 구조를 소리에서 스스로 알아내지는 않는다.
+// 시작점은 사용자가 정한다. 자동 찾기는 프레이즈 길이만 제안한다.
 
 const mod = (a, n) => ((a % n) + n) % n;
 
@@ -24,6 +24,7 @@ export const FORMS = {
   },
   blues12: { sections: [{ name: "", bars: 12 }], unit: "chorus" },
   phrase4: { sections: [{ name: "", bars: 4 }], unit: "phrase" },
+  phrase12: { sections: [{ name: "", bars: 12 }], unit: "phrase" },
   phrase16: { sections: [{ name: "", bars: 16 }], unit: "phrase" },
   none: { sections: [], unit: "" },
 };
