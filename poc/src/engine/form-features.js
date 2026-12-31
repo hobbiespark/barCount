@@ -2,7 +2,8 @@ import { FPS, SAMPLE_RATE } from "./spectrogram.js";
 
 const ENERGY_BANDS = 3;
 const CHROMA_BINS = 12;
-const FLUX = ENERGY_BANDS + CHROMA_BINS;
+const PITCH = ENERGY_BANDS + CHROMA_BINS;
+const FLUX = PITCH + CHROMA_BINS;
 const BEATS_PER_BAR = 4;
 
 export class FormFrameFeatures {
@@ -30,7 +31,7 @@ export class FormFrameFeatures {
 
   read(frames, lastIndex = Infinity) {
     const output = [];
-    for (const { index, mel } of frames) {
+    for (const { index, mel, pitch } of frames) {
       if (index <= this.lastFrame) continue;
       if (index > lastIndex) break;
       const values = new Array(FLUX + 1).fill(0);
@@ -44,6 +45,7 @@ export class FormFrameFeatures {
         spectrum[i] = Math.log1p(1000 * magnitude);
         if (previous) values[FLUX] += Math.max(0, spectrum[i] - previous[i]);
       }
+      for (let note = 0; note < CHROMA_BINS; note++) values[PITCH + note] = pitch?.[note] ?? values[ENERGY_BANDS + note];
       this.previous = spectrum;
       this.lastFrame = index;
       output.push({ index, values });
@@ -79,7 +81,8 @@ export class FormBarFeatures {
           finished.push({
             index: previous.index,
             energy: total > 0 ? previous.sums.slice(0, ENERGY_BANDS).map(value => value / total) : [0, 0, 0],
-            chroma: previous.sums.slice(ENERGY_BANDS),
+            chroma: previous.sums.slice(ENERGY_BANDS, PITCH),
+            pitch: previous.sums.slice(PITCH),
             accent: flux[0] / (flux.reduce((sum, value) => sum + value, 0) || 1),
           });
         }
