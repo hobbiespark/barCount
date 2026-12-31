@@ -1,5 +1,6 @@
 import { BeatClock } from "../engine/clock.js";
 import { FORMS, locate } from "../engine/form.js";
+import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS, TAP_UNDO_MS } from "../engine/phase-compensator.js";
 import { SAMPLE_RATE } from "../engine/spectrogram.js";
 import { Microphone, listDevices, looksBluetooth, unsupportedReason } from "../io/microphone.js";
 import { clockError, correctionDelta } from "../telemetry/labels.js";
@@ -8,7 +9,7 @@ import { LOCALES, LOCALE_NAMES, initLocale, setLocale, t, translatePage } from "
 
 const $ = (id) => document.getElementById(id);
 const beatCells = [...$("beats").children];
-const correctionButtons = ["one", "formStart", "swap", "openAdjust", "back", "forward", "half", "slower", "faster", "auto"].map($);
+const correctionButtons = ["one", "formStart", "swap", "openAdjust", "back", "forward", "backHalf", "forwardHalf", "slower", "faster", "auto"].map($);
 
 const clock = new BeatClock();
 // Off until the user turns it on in Settings. Nothing leaves the device.
@@ -38,6 +39,9 @@ let barIsClear = false;
 let wakeLock = null;
 let lastShown = null;
 let notice = null;
+let previousTapMs = -Infinity;
+let tapUndo = null;
+let tapUndoTimer = null;
 const stats = new Map();
 const modelTimes = [];
 
@@ -236,7 +240,7 @@ function buildMap() {
         name.textContent = section.name;
         box.append(name);
         box.setAttribute("aria-label", t("map.choose", { name: section.name }));
-        bindTimedButton(box, () => correct(() => chooseSection(i)));
+        bindTimedButton(box, () => markTap(true, i));
       }
       const cells = document.createElement("div");
       cells.className = "cells";
@@ -245,16 +249,6 @@ function buildMap() {
       return box;
     }),
   );
-}
-
-function chooseSection(i) {
-  if (!clock.running) return;
-  const before = snapshot();
-  if (clock.markOne(microphone.time)) {
-    // Mark the first beat of the selected section, not an unknown relative bar.
-    clock.shiftBars(form.sections.slice(0, i).reduce((sum, section) => sum + section.bars, 0));
-  }
-  recordCorrection("barcount.correction.form_start", "formStart", before, { section: i });
 }
 
 function renderMap(place, aligned) {
@@ -402,6 +396,7 @@ worker.onmessage = ({ data }) => {
     // About 3 seconds of silence is taken as the end of the song.
     // 3초쯤 조용하면 곡이 끝난 것으로 본다
     if (silent) {
+      if (clock.running) clearTapUndo();
       clock.reset("silence");
       drainClockEvents();
       if (!wasSilent) recordSilence(data);
@@ -491,6 +486,7 @@ async function keepAwake() {
 async function start() {
   setNotice(null);
   setMode("requesting");
+  previousTapMs = -Infinity;
   clock.reset("start");
   drainClockEvents();
   needsReset = true;
@@ -512,6 +508,7 @@ async function start() {
 
 async function stop() {
   listening = false;
+  clearTapUndo();
   clock.reset("stop");
   drainClockEvents();
   telemetry.flush();
@@ -540,24 +537,78 @@ function correct(action) {
 
 // Each correction is also a ground-truth label: estimated value -> corrected value -> delta.
 // 각 보정은 정답 라벨이기도 하다: 추정값 -> 보정값 -> 차이.
-const markOne = () => {
+function markTap(formSet, section) {
+  const nowMs = performance.now();
+  if (!listening || isDuplicateTap(nowMs, previousTapMs)) return;
+  const bluetooth = $("bluetoothPlayback").checked;
+  const tap = compensateTap(clock, microphone.time, bluetooth ? BLUETOOTH_OFFSET_MS : SPEAKER_OFFSET_MS);
+  if (!tap) return;
+  previousTapMs = nowMs;
   const before = snapshot();
-  correct(() => clock.markOne(microphone.time, false));
-  recordCorrection("barcount.correction.one", "firstBeat", before);
-};
-const markForm = () => {
-  const before = snapshot();
-  correct(() => clock.markOne(microphone.time));
-  recordCorrection("barcount.correction.form_start", "formStart", before);
-};
+  const previous = clock.snapshot();
+  correct(() => {
+    clock.anchorBeat(tap.beatIndex, formSet);
+    if (section !== undefined) {
+      const precedingBars = form.sections.slice(0, section).reduce((sum, part) => sum + part.bars, 0);
+      clock.shiftBars(precedingBars);
+    }
+  });
+  clearTapUndo();
+  tapUndo = { clock: previous, expires: nowMs + TAP_UNDO_MS, appliedOffsetMs: tap.appliedOffsetMs };
+  tapUndoTimer = setTimeout(clearTapUndo, TAP_UNDO_MS);
+  renderTapFeedback();
+  recordCorrection(
+    formSet ? "barcount.correction.form_start" : "barcount.correction.one",
+    formSet ? "formStart" : "firstBeat",
+    before,
+    { section, bluetooth, nBack: 0, latencyOffsetMs: tap.latencyOffsetMs,
+      appliedOffsetMs: tap.appliedOffsetMs, snapBeats: round(tap.snapBeats) },
+  );
+}
+
+function renderTapFeedback() {
+  $("tapFeedback").hidden = !tapUndo;
+  setText("tapMessage", tapUndo ? t("adjust.applied", { ms: tapUndo.appliedOffsetMs }) : "");
+}
+
+function clearTapUndo() {
+  if (!tapUndo) return;
+  clearTimeout(tapUndoTimer);
+  tapUndo = null;
+  renderTapFeedback();
+}
+
+function undoTap() {
+  if (!tapUndo) return;
+  const previous = tapUndo;
+  clearTapUndo();
+  if (performance.now() >= previous.expires) return;
+  previousTapMs = -Infinity;
+  correct(() => clock.restore(previous.clock));
+}
 
 function correctTiming(event, kind, action) {
+  clearTapUndo();
   const before = snapshot();
   correct(() => {
     action();
     clock.clearForm();
   });
   if (event) recordCorrection(event, kind, before);
+}
+
+function nudgeCount(beats, microAdjust) {
+  if (!clock.running) return;
+  clearTapUndo();
+  const before = snapshot();
+  const half = Math.abs(beats) === 0.5;
+  correct(() => {
+    if (half) clock.shiftAnchorHalf(-Math.sign(beats));
+    else clock.shiftBeat(-beats);
+  });
+  recordCorrection(half ? "barcount.correction.half_shift" : "barcount.correction.form_start",
+    half ? "halfShift" : "formStart", before,
+    { microAdjust, deltaBeats: beats, deltaMs: Math.round(beats * before.period * 1000) });
 }
 
 // This button is pressed in time with the beat, so react on touch, not on release.
@@ -571,29 +622,33 @@ function bindTimedButton(button, action) {
     if (!button.disabled && event.detail === 0) action();
   });
 }
-bindTimedButton($("one"), markOne);
-bindTimedButton($("formStart"), markForm);
+bindTimedButton($("one"), () => markTap(false));
+bindTimedButton($("formStart"), () => markTap(true));
+$("tapUndo").addEventListener("click", undoTap);
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "1" || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
   // In a list, typing 1 picks an option.
   // 목록에서 1을 치면 항목을 고르는 것이다.
-  if (event.target instanceof HTMLSelectElement || !listening || !clock.running) return;
-  markOne();
+  if (event.target instanceof Element && event.target.closest("input, select, textarea, [contenteditable], dialog")) return;
+  if (event.key === "1") markTap(false);
+  if (event.key.toLowerCase() === "u") undoTap();
 });
 
 $("swap").addEventListener("click", () => correctTiming("barcount.correction.swap", "swap", () => clock.shiftBeat(2)));
-$("back").addEventListener("click", () => correctTiming(null, null, () => clock.shiftBeat(1)));
-$("forward").addEventListener("click", () => correctTiming(null, null, () => clock.shiftBeat(-1)));
-$("half").addEventListener("click", () =>
-  correctTiming("barcount.correction.half_shift", "halfShift", () => clock.shiftHalf()),
-);
+$("back").addEventListener("click", () => nudgeCount(-1, "back1"));
+$("forward").addEventListener("click", () => nudgeCount(1, "forward1"));
+$("backHalf").addEventListener("click", () => nudgeCount(-0.5, "backHalf"));
+$("forwardHalf").addEventListener("click", () => nudgeCount(0.5, "forwardHalf"));
 $("slower").addEventListener("click", () =>
   correctTiming("barcount.correction.tempo_half", "tempo", () => clock.scaleTempo(0.5, microphone.time)),
 );
 $("faster").addEventListener("click", () =>
   correctTiming("barcount.correction.tempo_double", "tempo", () => clock.scaleTempo(2, microphone.time)),
 );
-$("auto").addEventListener("click", () => correct(() => clock.releaseLocks()));
+$("auto").addEventListener("click", () => {
+  clearTapUndo();
+  correct(() => clock.releaseLocks());
+});
 
 $("openAdjust").addEventListener("click", () => $("adjust").showModal());
 $("openSettings").addEventListener("click", () => {
@@ -624,6 +679,7 @@ for (const sheet of document.querySelectorAll("dialog")) {
 $("diagnostics").addEventListener("toggle", renderStats);
 
 $("form").addEventListener("change", () => {
+  clearTapUndo();
   form = FORMS[$("form").value];
   clock.clearForm();
   buildMap();
@@ -642,6 +698,7 @@ document.addEventListener("visibilitychange", keepAwake);
 
 function renderLanguage() {
   translatePage();
+  renderTapFeedback();
   const selected = $("form").value || "phrase8";
   $("form").replaceChildren(...Object.keys(FORMS).map((key) => new Option(t(`form.${key}`), key)));
   $("form").value = selected;
