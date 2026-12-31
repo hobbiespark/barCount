@@ -25,7 +25,11 @@
   </div>
 
   <section class="stage" data-i18n-label="count.region">
-    <select id="form" class="chip" data-i18n-label="form.label"></select>
+    <select id="form" class="chip" data-i18n-label="form.label" aria-describedby="formSearchStatus"></select>
+    <div id="formSearch" class="form-search" hidden>
+      <p id="formSearchStatus" role="status"></p>
+      <button id="formAccept" type="button" hidden></button>
+    </div>
     <div id="count" class="number" aria-hidden="true">–</div>
     <p id="bar" class="bar"></p>
     <div id="beats" class="beats" aria-hidden="true"><i>1</i><i>2</i><i>3</i><i>4</i></div>

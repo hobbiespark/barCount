@@ -218,7 +218,7 @@ The tests can be run again from `poc/test/`. The change notice and screen delay 
 
 - **Chorus start**: the user has to tap it. The current model reports only beats and beat 1, so automatic detection needs a different method.
 
-  **코러스 시작**: 사용자가 눌러야 합니다. 지금 모델은 박과 첫 박만 알려 주므로 자동 감지에는 다른 방법이 필요합니다.
+  **코러스 시작**: 사용자가 눌러야 합니다. 곡 구조 메뉴의 자동 찾기는 마디별 음색·대역 에너지의 반복을 비교해 8마디 또는 12마디 길이를 후보로 표시합니다. 사용자가 제안을 눌러야 구조가 바뀌며, 새 구조의 시작은 직접 맞춥니다.
 
 - **Intros, interludes and repeats**: the notice drifts when a song departs from the selected form. Tapping again on the first beat of a new chorus fixes it.
 

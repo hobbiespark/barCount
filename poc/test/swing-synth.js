@@ -10,7 +10,7 @@ function random(seed) {
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 
-export function synthSwing({ bpm, seconds, seed = 7, drums = true, drift = 0, lead = 0.6, room = false }) {
+export function synthSwing({ bpm, seconds, seed = 7, drums = true, drift = 0, lead = 0.6, room = false, phraseBars = null }) {
   const rand = random(seed);
   const out = new Float32Array(Math.round(seconds * SAMPLE_RATE));
 
@@ -39,7 +39,9 @@ export function synthSwing({ bpm, seconds, seed = 7, drums = true, drift = 0, le
 
   // 12-bar blues progression (roots and dominant 7th chords).
   // 12마디 블루스 진행 (근음과 도미넌트 7 화음)
-  const roots = [46, 51, 46, 46, 51, 51, 46, 43, 48, 41, 46, 41];
+  const roots = phraseBars === 8
+    ? [46, 50, 51, 43, 48, 41, 46, 41]
+    : [46, 51, 46, 46, 51, 51, 46, 43, 48, 41, 46, 41];
   const walk = [[0, 4, 7, 9], [0, 2, 4, 7], [12, 10, 7, 4], [0, 7, 9, 10]];
 
   const beats = [];
@@ -48,7 +50,7 @@ export function synthSwing({ bpm, seconds, seed = 7, drums = true, drift = 0, le
     const period = (60 / bpm) * (1 + drift * Math.sin(k / 9));
     const bar = Math.floor(k / 4);
     const beat = k % 4;
-    const root = roots[bar % 12];
+    const root = roots[bar % roots.length];
     const human = () => (rand() - 0.5) * 0.012;
     const swing = period * (bpm > 200 ? 0.6 : 0.66);
     beats.push({ time, bar, beat: beat + 1 });
@@ -65,6 +67,7 @@ export function synthSwing({ bpm, seconds, seed = 7, drums = true, drift = 0, le
       }
       add(time, 0.15, (t) => 0.12 * Math.sin(2 * Math.PI * (55 * t + 3 * (1 - Math.exp(-t * 40)))) * Math.exp(-t * 25));
       if (beat === 0 && bar % 4 === 0) noise(time, 1.2, 0.09, 4, true);
+      if (beat === 0 && phraseBars && bar % phraseBars === 0) noise(time, 0.4, 0.4, 13, true);
     }
     time += period;
   }

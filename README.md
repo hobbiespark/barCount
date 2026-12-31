@@ -55,10 +55,10 @@ The page is available in Korean and English. It follows the browser language, an
    템포를 절반이나 두 배로 세면 "보정"을 열고 "×2"나 "÷2"를 누릅니다.
 
 5. Choose the song form above the number and tap "New phrase start" or "New chorus start" when you hear its first beat. The page then shows how many bars are left until the next change.
-   With 32-bar AABA, press A1, A2, B or A3 to set the current section. The page does not detect the form from the audio.
+   With 32-bar AABA, press A1, A2, B or A3 to set the current section. Choose **Auto find** to look for 8- or 12-bar repeats. It keeps the current count and form until you accept a suggestion. Set the phrase start yourself after changing forms.
 
    숫자 위에서 곡의 구조를 고르고 첫 박이 들릴 때 "새 프레이즈 시작" 또는 "새 코러스 시작"을 누르면, 다음 전환까지 남은 마디를 알려 줍니다.
-   32마디 AABA에서는 A1, A2, B, A3을 눌러 지금 부분을 맞출 수 있습니다. 구조를 소리에서 스스로 알아내지는 않습니다.
+   32마디 AABA에서는 A1, A2, B, A3을 눌러 지금 부분을 맞출 수 있습니다. **자동 찾기**를 선택하면 8마디 또는 12마디 반복을 찾습니다. 제안을 수락하기 전에는 현재 구조와 카운트를 유지합니다. 구조를 바꿨다면 시작점을 직접 맞추세요.
 
 6. Taps use a 250 ms offset. If you hear the music over Bluetooth, turn on "Listening over Bluetooth" in Settings to use 550 ms. Use Adjust to move the count by half a beat or one beat. Undo a tap within 3 seconds with the Undo button or `U`.
 

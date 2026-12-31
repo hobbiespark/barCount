@@ -1,5 +1,7 @@
 import { BeatClock } from "../engine/clock.js";
 import { FORMS, locate } from "../engine/form.js";
+import { FormBarFeatures } from "../engine/form-features.js";
+import { PhraseEstimator } from "../engine/form-estimator.js";
 import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS, TAP_UNDO_MS } from "../engine/phase-compensator.js";
 import { SAMPLE_RATE } from "../engine/spectrogram.js";
 import { Microphone, listDevices, looksBluetooth, unsupportedReason } from "../io/microphone.js";
@@ -15,7 +17,13 @@ const clock = new BeatClock();
 // Off until the user turns it on in Settings. Nothing leaves the device.
 // 설정에서 켜기 전까지는 꺼져 있다. 기기 밖으로 나가는 것은 없다.
 const telemetry = new TelemetryLog();
-let form = FORMS.phrase8;
+let activeForm = "phrase8";
+let form = FORMS[activeForm];
+const phraseBars = new FormBarFeatures();
+const phraseEstimator = new PhraseEstimator();
+let phraseGeneration = 0;
+let phraseResult = { status: "collecting" };
+let phraseGrid = null;
 const microphone = new Microphone();
 const worker = new Worker(new URL("../engine/worker.js", import.meta.url), { type: "module" });
 
@@ -62,7 +70,8 @@ function setText(id, text) {
 // --- 옵트인 조정 기록 ---
 
 const round = (value, digits = 3) => (Number.isFinite(value) ? Math.round(value * 10 ** digits) / 10 ** digits : null);
-const formKey = () => $("form").value || "phrase8";
+const formKey = () => activeForm;
+const autoFormSelected = () => $("form").value === "auto";
 
 /**
  * Current automatic estimate in flat derived numbers. Used as the "estimated" side of a correction label.
@@ -218,6 +227,89 @@ function renderState() {
   $("toggle").classList.toggle("stop", listening);
   $("toggle").disabled = ["loading", "requesting", "unsupported"].includes(state);
   renderCount();
+  renderPhraseSearch();
+}
+
+function renderPhraseSearch() {
+  const auto = autoFormSelected();
+  $("formSearch").hidden = !auto;
+  if (!auto) {
+    setText("formSearchStatus", "");
+    return;
+  }
+  const { status, phraseBars: length, confidence } = phraseResult;
+  const proposal = listening && status === "proposal";
+  $("formAccept").hidden = !proposal;
+  const key = !listening ? "form.searchIdle"
+    : proposal ? "form.searchProposal"
+    : status === "weak" ? "form.searchWeak"
+    : status === "manual" ? "form.searchManual" : "form.searchListening";
+  const args = { bars: length, current: t(`form.${activeForm}`), strong: confidence >= 0.85 };
+  setText("formSearchStatus", t(key, args));
+  if (proposal) setText("formAccept", t("form.searchAccept", args));
+}
+
+function resetPhraseWindow() {
+  phraseBars.reset();
+  phraseGrid = null;
+  phraseResult = { status: phraseEstimator.hold ? "manual" : "collecting" };
+}
+
+function resetPhraseSearch(hold = 0) {
+  phraseEstimator.reset(hold);
+  resetPhraseWindow();
+}
+
+function setPhraseMode() {
+  resetPhraseSearch();
+  phraseGeneration++;
+  worker.postMessage({ type: "phrase-mode", mode: listening && autoFormSelected() ? phraseGeneration : null });
+}
+
+function suppressPhraseSearch() {
+  if (!autoFormSelected()) return;
+  phraseEstimator.manualCorrection();
+  resetPhraseWindow();
+  phraseGeneration++;
+  worker.postMessage({ type: "phrase-mode", mode: listening ? phraseGeneration : null });
+  renderPhraseSearch();
+}
+
+function updatePhraseSearch(data) {
+  if (!autoFormSelected()) return;
+  if (data.silent) {
+    resetPhraseSearch();
+    return;
+  }
+  if (!clock.running || !clock.settled) {
+    if (phraseGrid) resetPhraseSearch(phraseEstimator.hold);
+    return;
+  }
+  if (data.phrase?.mode !== phraseGeneration) return;
+
+  const reliableDownbeat = clock.barLocked || clock.barConfidence >= 0.4;
+  const reference = clock.countAt(data.now).index;
+  if (phraseGrid) {
+    const expected = phraseGrid.time + (reference - phraseGrid.reference) * phraseGrid.period;
+    if (clock.barStart !== phraseGrid.barStart || Math.abs(clock.timeOf(reference) - expected) > 0.3 * clock.period) {
+      resetPhraseSearch(phraseEstimator.hold);
+    }
+  }
+  // Keep the history across a brief confidence dip on the same stable grid.
+  // A new grid or a new suggestion still needs a reliable downbeat.
+  if (!phraseGrid && !reliableDownbeat) return;
+  phraseGrid = { time: clock.timeOf(reference), reference, period: clock.period, barStart: clock.barStart };
+  for (const bar of phraseBars.push(data.phrase.frames, clock.timeOf(clock.barStart), clock.period)) {
+    const previous = phraseResult;
+    phraseResult = phraseEstimator.add(bar, reliableDownbeat);
+    if (phraseResult.status === "proposal" &&
+        (previous.status !== "proposal" || previous.phraseBars !== phraseResult.phraseBars || previous.boundary !== phraseResult.boundary)) {
+      telemetry.record("barcount.form.proposal", {
+        phraseBars: phraseResult.phraseBars, atBar: phraseResult.atBar, boundary: phraseResult.boundary,
+        confidence: round(phraseResult.confidence),
+      });
+    }
+  }
 }
 
 function setMode(next) {
@@ -421,6 +513,7 @@ worker.onmessage = ({ data }) => {
     if (data.intervalSeconds != null) setStat("interval", { id: "value.interval", args: { seconds: data.intervalSeconds } });
     setStat("score", data.estimate ? data.estimate.confidence.toFixed(2) : { id: "value.none" });
     setStat("barClarity", clock.running ? clock.barConfidence.toFixed(2) : { id: "value.none" });
+    updatePhraseSearch(data);
     renderState();
   }
 };
@@ -495,6 +588,7 @@ async function start() {
   try {
     await microphone.start($("device").value, onAudio, () => fail("error.disconnected"));
     listening = true;
+    setPhraseMode();
     await refreshDevices();
     keepAwake();
     renderState();
@@ -508,6 +602,7 @@ async function start() {
 
 async function stop() {
   listening = false;
+  setPhraseMode();
   clearTapUndo();
   clock.reset("stop");
   drainClockEvents();
@@ -544,6 +639,7 @@ function markTap(formSet, section) {
   const tap = compensateTap(clock, microphone.time, bluetooth ? BLUETOOTH_OFFSET_MS : SPEAKER_OFFSET_MS);
   if (!tap) return;
   previousTapMs = nowMs;
+  suppressPhraseSearch();
   const before = snapshot();
   const previous = clock.snapshot();
   correct(() => {
@@ -588,6 +684,7 @@ function undoTap() {
 }
 
 function correctTiming(event, kind, action) {
+  suppressPhraseSearch();
   clearTapUndo();
   const before = snapshot();
   correct(() => {
@@ -599,6 +696,7 @@ function correctTiming(event, kind, action) {
 
 function nudgeCount(beats, microAdjust) {
   if (!clock.running) return;
+  suppressPhraseSearch();
   clearTapUndo();
   const before = snapshot();
   const half = Math.abs(beats) === 0.5;
@@ -646,6 +744,7 @@ $("faster").addEventListener("click", () =>
   correctTiming("barcount.correction.tempo_double", "tempo", () => clock.scaleTempo(2, microphone.time)),
 );
 $("auto").addEventListener("click", () => {
+  suppressPhraseSearch();
   clearTapUndo();
   correct(() => clock.releaseLocks());
 });
@@ -678,12 +777,25 @@ for (const sheet of document.querySelectorAll("dialog")) {
 }
 $("diagnostics").addEventListener("toggle", renderStats);
 
-$("form").addEventListener("change", () => {
+function chooseForm(key) {
   clearTapUndo();
-  form = FORMS[$("form").value];
-  clock.clearForm();
-  buildMap();
+  if (key !== "auto" && activeForm !== key) {
+    activeForm = key;
+    form = FORMS[key];
+    clock.clearForm();
+    buildMap();
+  }
+  setPhraseMode();
   renderState();
+}
+
+$("form").addEventListener("change", () => chooseForm($("form").value));
+$("formAccept").addEventListener("click", () => {
+  if (!autoFormSelected() || phraseResult.status !== "proposal") return;
+  const key = phraseResult.phraseBars === 8 ? "phrase8" : "phrase12";
+  $("form").value = key;
+  chooseForm(key);
+  $("form").focus();
 });
 $("device").addEventListener("change", async () => {
   if (!listening) return;
@@ -700,7 +812,7 @@ function renderLanguage() {
   translatePage();
   renderTapFeedback();
   const selected = $("form").value || "phrase8";
-  $("form").replaceChildren(...Object.keys(FORMS).map((key) => new Option(t(`form.${key}`), key)));
+  $("form").replaceChildren(...["auto", ...Object.keys(FORMS)].map((key) => new Option(t(`form.${key}`), key)));
   $("form").value = selected;
   buildMap();
   renderState();
