@@ -28,9 +28,9 @@ As of December 30, 2026. This document brings together the requirements, the res
 
 ## 2. What we are building / 무엇을 만드는가
 
-A tool that listens to music and counts it with bar numbers, as in "1234, 2234, 3234, 4234". It is mainly for swing jazz, Lindy Hop, Balboa, blues and boogie-woogie. For dancers, knowing **when the chorus or phrase changes** can matter more than the beat itself, so announcing changes in advance is a core feature.
+A tool that listens to music and counts 1 to 8 across two bars. It shows the bar number separately and highlights each bar's first beat. It is mainly for swing jazz, Lindy Hop, Balboa, blues and boogie-woogie. Knowing **when the chorus or phrase changes** is a core feature for dancers.
 
-음악을 듣고 "1234, 2234, 3234, 4234"처럼 마디 번호를 붙여 세어 주는 도구입니다. 주로 스윙 재즈, 린디합, 발보아, 블루스, 부기우기에 씁니다. 춤을 돕는 기능으로는 박자보다 **코러스와 프레이즈가 언제 바뀌는지**가 더 중요할 수 있어 전환 예고를 핵심 기능으로 둡니다.
+음악을 듣고 두 마디를 1~8로 셉니다. 마디 번호는 따로 표시하고, 각 마디의 첫 박인 1과 5에서 별표를 표시합니다. 주로 스윙 재즈, 린디합, 발보아, 블루스, 부기우기에 씁니다. **코러스와 프레이즈가 언제 바뀌는지** 미리 알리는 것이 핵심 기능입니다.
 
 | Requirement | Description | Stage | Status |
 | --- | --- | --- | --- |
@@ -218,7 +218,7 @@ The tests can be run again from `poc/test/`. The change notice and screen delay 
 
 - **Chorus start**: the user has to tap it. The current model reports only beats and beat 1, so automatic detection needs a different method.
 
-  **코러스 시작**: 사용자가 눌러야 합니다. 곡 구조 메뉴의 자동 찾기는 마디별 음색·대역 에너지의 반복을 비교해 8마디 또는 12마디 길이를 후보로 표시합니다. 사용자가 제안을 눌러야 구조가 바뀌며, 새 구조의 시작은 직접 맞춥니다.
+  **코러스 시작**: 사용자가 눌러야 합니다. 자동 찾기는 AABA의 A1·A2·B·A3와 12마디 블루스의 세 구간을 제안하며, 구조 근거가 약하면 8마디·12마디 길이 후보를 표시합니다. 수락 전에는 기존 구조를 유지하며, 새 구조의 시작점은 사용자가 정합니다. 실제 음반에서의 구간 정확도는 아직 검증하지 않았습니다.
 
 - **Intros, interludes and repeats**: the notice drifts when a song departs from the selected form. Tapping again on the first beat of a new chorus fixes it.
 

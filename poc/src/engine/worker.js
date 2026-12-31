@@ -51,6 +51,7 @@ onmessage = async ({ data }) => {
     phraseFeatures.reset(tracker.spectrogram.nextFrame - 1);
   } else if (data.type === "phrase-mode") {
     phraseMode = data.mode;
+    tracker.spectrogram.capturePitch = phraseMode !== null;
     phraseFeatures.reset(tracker.spectrogram.nextFrame - 1);
   }
   else if (data.type === "audio") {

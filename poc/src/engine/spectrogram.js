@@ -106,6 +106,24 @@ export class MelBank {
       out[offset + m] = sum;
     }
   }
+
+  pitchProfile() {
+    const profile = new Float32Array(12);
+    const magnitude = this.mag;
+    const binHz = SAMPLE_RATE / N_FFT;
+    for (let bin = Math.ceil(150 / binHz); bin <= Math.floor(1600 / binHz); bin++) {
+      const peak = magnitude[bin];
+      if (peak <= magnitude[bin - 1] || peak <= magnitude[bin + 1]) continue;
+      // Interpolate a spectral peak before assigning it to a semitone.
+      const left = Math.log1p(magnitude[bin - 1]);
+      const center = Math.log1p(peak);
+      const right = Math.log1p(magnitude[bin + 1]);
+      const offset = 0.5 * (left - right) / (left - 2 * center + right);
+      const note = Math.round(69 + 12 * Math.log2((bin + offset) * binHz / 440));
+      profile[note % 12] += peak;
+    }
+    return profile;
+  }
 }
 
 /**
@@ -152,7 +170,8 @@ export class RollingSpectrogram {
       const mel = new Float32Array(N_MELS);
       const view = this.audio.subarray(0, this.audioLength);
       this.bank.frame(view, this.nextFrame * HOP - this.audioStart, mel, 0);
-      this.frames.push({ index: this.nextFrame, mel });
+      const pitch = this.capturePitch ? this.bank.pitchProfile() : null;
+      this.frames.push({ index: this.nextFrame, mel, pitch });
       if (this.frames.length > this.maxFrames) this.frames.shift();
       this.nextFrame++;
     }

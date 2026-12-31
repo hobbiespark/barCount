@@ -19,6 +19,7 @@ import {
   AGREE_TO_CHANGE_OCTAVE_FAST,
 } from "../src/engine/clock.js";
 import { Tracker, DEFAULTS } from "../src/engine/tracker.js";
+import { danceCount } from "../src/engine/form.js";
 import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS } from "../src/engine/phase-compensator.js";
 import { FPS, HOP, MelBank, RollingSpectrogram, SAMPLE_RATE, N_MELS } from "../src/engine/spectrogram.js";
 import { FormBarFeatures, FormFrameFeatures } from "../src/engine/form-features.js";
@@ -849,33 +850,83 @@ test("A confidence dip keeps the history but cannot publish a candidate", () => 
   assert.equal(estimator.add(featureBar(17, 8), true).status, "proposal");
 });
 
-test("Mel features produce repeat candidates for synthetic 8- and 12-bar swing", async () => {
+async function syntheticFormProposals(options, bars) {
   const bytes = await readFile(join(here, "../model/mel_filterbank.bin"));
   const melBank = new MelBank(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4));
   const bpm = 160;
   const period = 60 / bpm;
   const lead = 0.6;
-  for (const length of [8, 12]) {
-    const { samples } = synthSwing({ bpm, seconds: lead + period * 4 * 37, lead, phraseBars: length });
-    const spectrum = new RollingSpectrogram(melBank, FPS * 2);
-    const frames = new FormFrameFeatures(melBank);
-    const collector = new FormBarFeatures();
-    const estimator = new PhraseEstimator();
-    const proposals = [];
-    for (let i = 0; i < samples.length; i += HOP * 10) {
-      spectrum.push(samples.subarray(i, i + HOP * 10));
-      const latest = frames.read(spectrum.frames);
-      for (const bar of collector.push(latest, lead, period)) {
-        const result = estimator.add(bar);
-        if (result.status === "proposal") proposals.push(result);
-      }
+  const { samples } = synthSwing({ bpm, seconds: lead + period * 4 * bars, lead, ...options });
+  const spectrum = new RollingSpectrogram(melBank, FPS * 2);
+  spectrum.capturePitch = true;
+  const frames = new FormFrameFeatures(melBank);
+  const collector = new FormBarFeatures();
+  const estimator = new PhraseEstimator();
+  const proposals = [];
+  for (let i = 0; i < samples.length; i += HOP * 10) {
+    spectrum.push(samples.subarray(i, i + HOP * 10));
+    const latest = frames.read(spectrum.frames);
+    for (const bar of collector.push(latest, lead, period)) {
+      const result = estimator.add(bar);
+      if (result.status === "proposal") proposals.push(result);
     }
+  }
+  return proposals;
+}
+
+test("Mel features produce repeat candidates for synthetic 8- and 12-bar swing", async () => {
+  for (const length of [8, 12]) {
+    const proposals = await syntheticFormProposals({ phraseBars: length }, 37);
     assert.ok(proposals.some(result => result.phraseBars === length), `${length} bars`);
     assert.ok(proposals.every(result => !(result.boundary % 2) && result.boundary <= result.atBar));
     assert.equal(proposals.at(-1).phraseBars, length);
     const matches = proposals.filter(result => result.phraseBars === length && result.boundary % length === 0);
     assert.ok(matches.length / proposals.length >= 0.8, `${length}-bar fixture boundary matches`);
   }
+});
+
+function songBars(roots, count, start = 0, estimator = new PhraseEstimator()) {
+  return Array.from({ length: count }, (_, index) => {
+    const bar = featureBar(index + start, roots.length);
+    bar.chroma = Array.from({ length: 12 }, (_, note) => Number(note === roots[index % roots.length]));
+    return estimator.add(bar);
+  });
+}
+
+test("AABA classifies each section without assuming the chorus starts on bar zero", () => {
+  const a = [0, 2, 4, 7, 5, 2, 7, 0];
+  const b = [1, 1, 8, 8, 6, 6, 11, 11];
+  const proposals = songBars([...a, ...a, ...b, ...a], 72, 3).filter(x => x.pattern === "aaba");
+  assert.deepEqual(new Set(proposals.map(x => x.section)), new Set(["A1", "A2", "B", "A3"]));
+  assert.ok(proposals.every(x => x.boundary % 32 === 3));
+  assert.ok(proposals.some(x => x.section === "B" && x.atBar === 51));
+  assert.ok(songBars([...a, ...a, ...b, ...b], 72).every(x => x.pattern !== "aaba"));
+});
+
+test("Blues requires more than a 12-bar loop and reports all three four-bar groups", () => {
+  const blues = [0, 0, 0, 0, 5, 5, 0, 0, 7, 5, 0, 7].map(note => (note + 9) % 12);
+  const proposals = songBars(blues, 48, 2).filter(x => x.pattern === "blues12");
+  assert.deepEqual(new Set(proposals.map(x => x.section)), new Set([1, 2, 3]));
+  assert.ok(proposals.every(x => x.boundary % 12 === 2));
+  assert.ok(songBars([...Array(12).keys()], 48).every(x => x.pattern !== "blues12"));
+  const estimator = new PhraseEstimator();
+  estimator.manualCorrection();
+  assert.ok(songBars(blues, 32, 0, estimator).every(x => x.status === "manual"));
+});
+
+test("Dance beats continue from 1 through 8 across two bars and wrap with the next pair", () => {
+  assert.deepEqual([0, 1, 2].flatMap(bar => [1, 2, 3, 4].map(beat => danceCount({ bar, beat }))),
+    [1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4]);
+  assert.equal(danceCount({ bar: -1, beat: 4 }), 8);
+});
+
+test("Synthetic audio produces AABA bridge and blues turnaround candidates", async () => {
+  const aaba = (await syntheticFormProposals({ songForm: "aaba" }, 68)).filter(x => x.pattern === "aaba");
+  assert.ok(aaba.some(x => x.section === "B"), "AABA bridge");
+  assert.ok(aaba.filter(x => x.boundary % 32 === 0).length / aaba.length >= 0.75, "AABA phase");
+  const blues = (await syntheticFormProposals({ songForm: "blues12" }, 48)).filter(x => x.pattern === "blues12");
+  assert.ok(blues.some(x => x.section === 3), "blues turnaround");
+  assert.ok(blues.filter(x => x.boundary % 12 === 0).length / blues.length >= 0.75, "blues phase");
 });
 
 // --- Runner ---

@@ -1,5 +1,5 @@
 import { BeatClock } from "../engine/clock.js";
-import { FORMS, locate } from "../engine/form.js";
+import { danceCount, FORMS, locate } from "../engine/form.js";
 import { FormBarFeatures } from "../engine/form-features.js";
 import { PhraseEstimator } from "../engine/form-estimator.js";
 import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS, TAP_UNDO_MS } from "../engine/phase-compensator.js";
@@ -237,16 +237,22 @@ function renderPhraseSearch() {
     setText("formSearchStatus", "");
     return;
   }
-  const { status, phraseBars: length, confidence } = phraseResult;
+  const { status, phraseBars: length, confidence, pattern, section } = phraseResult;
   const proposal = listening && status === "proposal";
   $("formAccept").hidden = !proposal;
   const key = !listening ? "form.searchIdle"
-    : proposal ? "form.searchProposal"
+    : proposal ? (pattern ? "form.searchSongProposal" : "form.searchProposal")
     : status === "weak" ? "form.searchWeak"
     : status === "manual" ? "form.searchManual" : "form.searchListening";
   const args = { bars: length, current: t(`form.${activeForm}`), strong: confidence >= 0.85 };
+  if (pattern) {
+    args.name = t(pattern === "aaba" ? "form.aaba" : "form.searchBlues");
+    args.section = pattern === "aaba" ? section : t("form.searchBarRange", {
+      first: (section - 1) * 4 + 1, last: section * 4,
+    });
+  }
   setText("formSearchStatus", t(key, args));
-  if (proposal) setText("formAccept", t("form.searchAccept", args));
+  if (proposal) setText("formAccept", t(pattern ? "form.searchUseSong" : "form.searchAccept", args));
 }
 
 function resetPhraseWindow() {
@@ -303,10 +309,11 @@ function updatePhraseSearch(data) {
     const previous = phraseResult;
     phraseResult = phraseEstimator.add(bar, reliableDownbeat);
     if (phraseResult.status === "proposal" &&
-        (previous.status !== "proposal" || previous.phraseBars !== phraseResult.phraseBars || previous.boundary !== phraseResult.boundary)) {
+        (previous.status !== "proposal" || previous.phraseBars !== phraseResult.phraseBars ||
+          previous.pattern !== phraseResult.pattern || previous.section !== phraseResult.section || previous.boundary !== phraseResult.boundary)) {
       telemetry.record("barcount.form.proposal", {
         phraseBars: phraseResult.phraseBars, atBar: phraseResult.atBar, boundary: phraseResult.boundary,
-        confidence: round(phraseResult.confidence),
+        confidence: round(phraseResult.confidence), pattern: phraseResult.pattern, section: phraseResult.section,
       });
     }
   }
@@ -386,14 +393,13 @@ function renderCount() {
   const place = count && locate(form, count.bar);
   const aligned = !!place && clock.formSet;
 
-  // The bar number replaces the 1, as in "7 2 3 4".
-  // "7 2 3 4"처럼 1의 자리에 마디 번호를 넣는다.
-  const number = !count ? "–" : String(count.beat === 1 ? place.shownBar : count.beat);
-  setText("count", number);
-  $("count").dataset.digits = number.length;
-  $("count").classList.toggle("first", count?.beat === 1);
+  const step = count ? danceCount(count) : null;
+  const downbeat = count?.beat === 1;
+  setText("count", step === null ? "–" : String(step));
+  $("barStar").classList.toggle("on", downbeat);
+  $("count").classList.toggle("first", downbeat);
   $("count").classList.toggle("idle", !count);
-  beatCells.forEach((cell, i) => cell.classList.toggle("on", count?.beat === i + 1));
+  beatCells.forEach((cell, i) => cell.classList.toggle("on", step === i + 1));
   setText("bar", !place ? "" : aligned && place.bars ? t("bar.of", { bar: place.shownBar, total: place.bars }) : t(form.unit ? "bar.open" : "bar.free", { bar: place.shownBar }));
   renderMap(place, aligned);
   renderCue(place, aligned);
@@ -792,7 +798,7 @@ function chooseForm(key) {
 $("form").addEventListener("change", () => chooseForm($("form").value));
 $("formAccept").addEventListener("click", () => {
   if (!autoFormSelected() || phraseResult.status !== "proposal") return;
-  const key = phraseResult.phraseBars === 8 ? "phrase8" : "phrase12";
+  const key = phraseResult.pattern ?? (phraseResult.phraseBars === 8 ? "phrase8" : "phrase12");
   $("form").value = key;
   chooseForm(key);
   $("form").focus();
