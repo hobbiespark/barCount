@@ -38,6 +38,10 @@
   </section>
 
   <div class="dock">
+    <div id="tapFeedback" class="tap-feedback" hidden>
+      <span id="tapMessage" role="status"></span>
+      <button id="tapUndo" type="button" data-i18n="adjust.undo" aria-keyshortcuts="U"></button>
+    </div>
     <div id="fixes" class="fixes" hidden>
       <button id="formStart" class="one" type="button" disabled></button>
       <button id="one" type="button" data-i18n="action.one" data-i18n-label="action.one.label" disabled></button>
@@ -57,7 +61,8 @@
     <legend data-i18n="adjust.position"></legend>
     <button id="back" type="button" data-i18n="adjust.back"></button>
     <button id="forward" type="button" data-i18n="adjust.forward"></button>
-    <button id="half" type="button" data-i18n="adjust.half"></button>
+    <button id="backHalf" type="button" data-i18n="adjust.backHalf"></button>
+    <button id="forwardHalf" type="button" data-i18n="adjust.forwardHalf"></button>
     <button id="swap" type="button" data-i18n="action.swap" data-i18n-label="action.swap.label"></button>
   </fieldset>
   <fieldset>
@@ -76,6 +81,10 @@
   <label class="field" for="device" data-i18n="settings.microphone"></label>
   <select id="device" aria-describedby="deviceNote"></select>
   <p id="deviceNote" class="note" data-i18n="settings.restart"></p>
+  <label class="check" for="bluetoothPlayback">
+    <input id="bluetoothPlayback" type="checkbox">
+    <span data-i18n="settings.bluetoothPlayback"></span>
+  </label>
   <div class="level">
     <label for="level" data-i18n="settings.level"></label>
     <meter id="level" min="-70" max="0" low="-50" high="-3" optimum="-20" value="-70"></meter>

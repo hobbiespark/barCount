@@ -364,10 +364,25 @@ export class BeatClock {
    * 누른 순간에 가장 가까운 박을 1마디의 첫 박으로 삼는다. 첫 박만 맞출 때는 formSet=false.
    */
   markOne(time, formSet = true) {
-    if (!this.running) return false;
-    this.barStart = Math.round(this.indexAt(time));
+    return this.anchorBeat(Math.round(this.indexAt(time)), formSet);
+  }
+
+  anchorBeat(index, formSet = true) {
+    if (!this.running || !Number.isInteger(index)) return false;
+    this.barStart = index;
     this.barLocked = true;
     this.formSet = formSet;
+    return true;
+  }
+
+  snapshot() {
+    const { running, anchorTime, anchorIndex, period, barStart, barLocked, formSet, tempoLocked, halfShift } = this;
+    return { running, anchorTime, anchorIndex, period, barStart, barLocked, formSet, tempoLocked, halfShift };
+  }
+
+  restore(state) {
+    if (!this.running || !state.running) return false;
+    Object.assign(this, state);
     return true;
   }
 
@@ -398,6 +413,15 @@ export class BeatClock {
     if (!this.running) return;
     this.halfShift = !this.halfShift;
     this.anchorTime += (this.halfShift ? 1 : -1) * (this.period / 2);
+  }
+
+  shiftAnchorHalf(direction) {
+    if (!this.running) return;
+    // The model uses a two-state half-beat phase. Move one whole beat as well
+    // when toggling that phase would otherwise shift the anchor in the opposite direction.
+    const phaseDirection = this.halfShift ? -1 : 1;
+    this.shiftHalf();
+    this.shiftBeat((direction - phaseDirection) / 2);
   }
 
   /**

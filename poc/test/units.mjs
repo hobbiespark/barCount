@@ -19,6 +19,7 @@ import {
   AGREE_TO_CHANGE_OCTAVE_FAST,
 } from "../src/engine/clock.js";
 import { Tracker, DEFAULTS } from "../src/engine/tracker.js";
+import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS } from "../src/engine/phase-compensator.js";
 import { SAMPLE_RATE, N_MELS } from "../src/engine/spectrogram.js";
 import {
   TelemetryLog,
@@ -716,6 +717,88 @@ test("Settings markup: the dialog has the opt-in toggle, download and clear cont
   // The toggle is not checked in the markup: off by default before any script runs.
   // 마크업에 체크 표시가 없다: 스크립트가 돌기 전 기본은 꺼짐.
   assert.equal(/id="telemetryEnabled"[^>]*checked/.test(page), false);
+});
+
+test("Tap compensation finds the intended beat across tempos and output delays", () => {
+  for (const bpm of [110, 140, 180]) {
+    const clock = startedClock();
+    clock.period = 60 / bpm;
+    for (const intended of [4, 17]) {
+      for (const reactionMs of [150, 250, 350]) {
+        for (const jitterMs of [-40, 0, 40]) {
+          for (const [outputMs, offsetMs] of [[0, SPEAKER_OFFSET_MS], [300, BLUETOOTH_OFFSET_MS]]) {
+            const tapTime = clock.timeOf(intended) + (reactionMs + jitterMs + outputMs) / 1000;
+            const result = compensateTap(clock, tapTime, offsetMs);
+            assert.equal(result.beatIndex, intended, `${bpm} BPM, ${reactionMs} ms, ${jitterMs} ms, ${outputMs} ms`);
+            const index = clock.countAt(tapTime).index;
+            assert.equal(clock.anchorBeat(result.beatIndex), true);
+            assert.equal(clock.countAt(tapTime).index, index);
+            assert.ok(clock.countAt(tapTime).bar >= 0);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("At 180 BPM a late raw tap misses the intended first beat", () => {
+  const clock = startedClock();
+  clock.period = 60 / 180;
+  const intended = 4;
+  const tapTime = clock.timeOf(intended) + 0.350;
+  assert.equal(Math.round(clock.indexAt(tapTime)), intended + 1);
+  assert.equal(compensateTap(clock, tapTime).beatIndex, intended);
+});
+
+test("Tap compensation clamps offsets, requires a running clock and cannot anchor in the future", () => {
+  const clock = startedClock();
+  clock.period = 60 / 110;
+  const tapTime = clock.timeOf(4) - 0.01;
+  assert.equal(compensateTap(clock, tapTime).beatIndex, 3);
+  assert.equal(compensateTap(clock, tapTime, -5).latencyOffsetMs, 0);
+  assert.equal(compensateTap(clock, tapTime, 900).latencyOffsetMs, 700);
+  assert.equal(compensateTap(clock, tapTime, NaN).latencyOffsetMs, SPEAKER_OFFSET_MS);
+  assert.equal(compensateTap(clock, NaN), null);
+  clock.reset();
+  assert.equal(compensateTap(clock, tapTime), null);
+});
+
+test("Whole- and half-beat adjustments move the anchor in either direction and preserve the form", () => {
+  const clock = startedClock();
+  clock.anchorBeat(4);
+  const start = clock.timeOf(clock.barStart);
+  for (const [change, offset] of [
+    [() => clock.shiftAnchorHalf(-1), -0.5],
+    [() => clock.shiftAnchorHalf(-1), -1],
+    [() => clock.shiftBeat(1), 0],
+    [() => clock.shiftAnchorHalf(1), 0.5],
+    [() => clock.shiftAnchorHalf(1), 1],
+    [() => clock.shiftBeat(-1), 0],
+  ]) {
+    change();
+    assert.equal(clock.timeOf(clock.barStart), start + clock.period * offset);
+    assert.equal(clock.formSet, true);
+  }
+});
+
+test("Undo restores beat, form, tempo and half-beat state within the same run", () => {
+  const clock = startedClock();
+  clock.anchorBeat(3);
+  clock.shiftAnchorHalf(1);
+  const before = clock.snapshot();
+  clock.anchorBeat(8, false);
+  clock.scaleTempo(2, 18);
+  clock.shiftAnchorHalf(-1);
+  assert.equal(clock.restore(before), true);
+  assert.deepEqual(clock.snapshot(), before);
+  clock.reset();
+  assert.equal(clock.restore(before), false);
+});
+
+test("Duplicate taps are suppressed for 120 ms", () => {
+  assert.equal(isDuplicateTap(1000, -Infinity), false);
+  assert.equal(isDuplicateTap(1119, 1000), true);
+  assert.equal(isDuplicateTap(1120, 1000), false);
 });
 
 // --- Runner ---
