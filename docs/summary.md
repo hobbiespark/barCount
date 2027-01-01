@@ -150,6 +150,8 @@ src/io    spectrogram.js     model.js           estimate.js  clock.js    form.js
 
   **전환 예고**: 4, 8, 16마디 프레이즈, 12마디 블루스, 32마디 AABA를 고를 수 있습니다. 남은 마디를 보여 주고 2마디 전부터 강조합니다.
 
+  **반복 구조 후보**: 자동 찾기는 AABA·12마디 블루스와 함께 `ABC`, `ABAC`처럼 들리는 구간 조합도 제안합니다. 일반 후보는 12~48마디를 4마디 단위로 비교해 두 주기가 뚜렷할 때 표시합니다. 같은 구간이 이어지면 하나로 묶어 8·4·8·12마디처럼 서로 다른 길이도 표시할 수 있습니다. 시작 위치와 구간 이름은 추정 결과이며 사용자가 수락한 뒤 화면에 적용됩니다.
+
 - **Screen**: one large number, a map of the song form and the next change, in Korean and English. The benchmark and design choices are in [UI benchmark and what the POC page adopted](ui-ux-implementation.md).
 
   **화면**: 큰 숫자 하나와 곡의 구조 지도, 다음 전환을 한국어와 영어로 보여 줍니다. 벤치마크와 설계 판단은 [UI 벤치마크와 POC 화면에 반영한 것](ui-ux-implementation.md)에 있습니다.

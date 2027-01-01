@@ -1,7 +1,12 @@
 import { FORMS, locate } from "./form.js";
 import { DEFAULT_LISTEN_MODE, pickListenMode } from "./listen-mode.js";
 
-const HISTORY_BARS = 48;
+const PRESET_HISTORY_BARS = 48;
+const LEARNED_LENGTHS = [12, 16, 20, 24, 28, 32, 36, 40, 44, 48];
+const HISTORY_BARS = 2 * LEARNED_LENGTHS.at(-1) + 1;
+const LEARNED_REPEAT = 0.90;
+const LEARNED_SAME_SECTION = 0.82;
+const LEARNED_DIFFERENT_SECTION = 0.72;
 const CANDIDATES = [8, 12];
 const AABA_BARS = 32;
 const MANUAL_HOLD_BARS = 32;
@@ -83,10 +88,10 @@ function repeatScore(bars, lag, span = 24, p = STUDIO) {
   return score / (bars.length - first);
 }
 
-function blockSimilarity(bars, start, left, right, p = STUDIO) {
+function blockSimilarity(bars, start, left, right, p = STUDIO, length = 8) {
   let score = 0;
-  for (let bar = 0; bar < 8; bar++) score += similarity(bars[start + left + bar], bars[start + right + bar], p);
-  return score / 8;
+  for (let bar = 0; bar < length; bar++) score += similarity(bars[start + left + bar], bars[start + right + bar], p);
+  return score / length;
 }
 
 function aabaCandidate(bars, start, p = STUDIO) {
@@ -170,9 +175,66 @@ function findBlues(bars, p = STUDIO) {
 function songProposal(pattern, atBar) {
   const boundary = atBar - modulo(atBar - pattern.phase, pattern.length);
   const relative = atBar - boundary;
+  if (pattern.form) {
+    return { status: "proposal", pattern: pattern.pattern, phraseBars: pattern.length,
+      form: pattern.form, section: locate(pattern.form, relative).name,
+      confidence: pattern.confidence, atBar, boundary };
+  }
   const section = pattern.pattern === "aaba" ? locate(FORMS.aaba, relative).name : Math.floor(relative / 4) + 1;
   return { status: "proposal", pattern: pattern.pattern, phraseBars: pattern.length,
     section, confidence: pattern.confidence, atBar, boundary };
+}
+
+// Infer a repeated chorus from two complete cycles. Section letters describe observed similarity.
+// 두 번 들린 코러스를 비교하고, 실제로 닮은 구간에만 같은 문자를 붙인다.
+function findLearnedForm(bars, p, previous) {
+  const lengths = LEARNED_LENGTHS.filter(length => bars.length >= 2 * length + 1);
+  if (lengths.length === 0) return null;
+  const shorterRepeat = Math.max(repeatScore(bars, 4, 24, p), repeatScore(bars, 8, 24, p));
+  const candidates = lengths.map(length => ({ length, score: repeatScore(bars, length, length, p) }));
+  const best = Math.max(...candidates.map(candidate => candidate.score));
+  const candidate = candidates.find(({ score }) => score >= LEARNED_REPEAT && score >= best - 0.025
+    && score - shorterRepeat >= 0.045);
+  if (!candidate) return null;
+  const { length, score } = candidate;
+
+  // Count a strong transition at the same bar in both cycles as a possible start.
+  // 두 코러스의 같은 위치에서 전환이 뚜렷한 지점을 시작 후보로 삼는다.
+  const transitions = new Array(length).fill(-Infinity);
+  const transition = (index) => 1 - similarity(bars[index - 1], bars[index], p) + bars[index].accent;
+  for (let index = bars.length - length; index < bars.length; index++) {
+    transitions[modulo(bars[index].index, length)] = Math.min(transition(index), transition(index - length));
+  }
+  const strongest = Math.max(...transitions);
+  const keepPhase = previous?.pattern === "learned" && previous.length === length
+    && transitions[previous.phase] >= strongest - 0.05;
+  const phase = keepPhase ? previous.phase : transitions.indexOf(strongest);
+  const latestCycle = bars.length - length;
+  const cycle = latestCycle - modulo(bars[latestCycle].index - phase, length);
+  const fine = learnedSections(bars, cycle, length, 4, p);
+  const coarse = length % 8 === 0 ? learnedSections(bars, cycle, length, 8, p) : null;
+  const sections = fine?.some(section => section.bars > 4) ? fine : (coarse ?? fine);
+  if (!sections) return null;
+  return { pattern: "learned", phase, length, signature: sections.map(section => section.name + section.bars).join(""),
+    confidence: score, form: { sections, unit: "chorus" } };
+}
+
+function learnedSections(bars, cycle, length, sectionBars, p) {
+  const groups = [];
+  const sections = [];
+  for (let offset = 0; offset < length; offset += sectionBars) {
+    const scores = groups.map(members => members.map(member => blockSimilarity(bars, cycle, member, offset, p, sectionBars)));
+    const group = scores.findIndex(matches => matches.every(score => score >= LEARNED_SAME_SECTION));
+    if (scores.some((matches, index) => index !== group && matches.some(score => score > LEARNED_DIFFERENT_SECTION))) return null;
+    const index = group === -1 ? groups.length : group;
+    if (group === -1) groups.push([]);
+    groups[index].push(offset);
+    const name = String.fromCharCode(65 + index);
+    const previous = sections.at(-1);
+    if (previous?.name === name) previous.bars += sectionBars;
+    else sections.push({ name, bars: sectionBars });
+  }
+  return groups.length >= 2 ? sections : null;
 }
 
 function boundaryPhase(bars, phraseBars, p = STUDIO) {
@@ -339,7 +401,7 @@ export class PhraseEstimator {
     }
     const result = this.plain(base);
     if (this.bars.length >= AABA_BARS) {
-      const bestHint = closestHint(this.bars, p);
+      const bestHint = closestHint(this.bars.slice(-PRESET_HISTORY_BARS), p);
       if (bestHint) result.bestHint = bestHint;
     }
     return result;
@@ -362,8 +424,12 @@ export class PhraseEstimator {
     // Hold its phase only while the recent bars repeat the corresponding bars of that chorus.
     const recurringAaba = this.confirmedSong?.pattern === "aaba" && this.bars.length > AABA_BARS
       && repeatScore(this.bars, AABA_BARS, 4, p) >= p.aaba.recurringRepeat;
-    const song = recurringAaba ? this.confirmedSong : (findAaba(this.bars, p) ?? findBlues(this.bars, p));
-    const songReady = song && this.previousSong?.pattern === song.pattern && this.previousSong.phase === song.phase;
+    const presetBars = this.bars.slice(-PRESET_HISTORY_BARS);
+    const song = recurringAaba ? this.confirmedSong : (findAaba(presetBars, p) ?? findBlues(presetBars, p)
+      ?? findLearnedForm(this.bars, p, this.previousSong));
+    const songReady = song && this.previousSong?.pattern === song.pattern
+      && this.previousSong.phase === song.phase && this.previousSong.length === song.length
+      && this.previousSong.signature === song.signature;
     this.previousSong = song;
     if (songReady && song.confidence >= p.songMinConfidence) {
       this.confirmedSong = song;
@@ -384,7 +450,7 @@ export class PhraseEstimator {
     }
 
     const phraseBars = CANDIDATES[best];
-    const phase = boundaryPhase(this.bars, phraseBars, p);
+    const phase = boundaryPhase(presetBars, phraseBars, p);
     const ready = this.previous?.phraseBars === phraseBars && this.previous.phase === phase;
     this.previous = { phraseBars, phase };
     if (!ready) return this.unsettled({ status: "collecting" });

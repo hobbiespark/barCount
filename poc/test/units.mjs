@@ -19,7 +19,7 @@ import {
   AGREE_TO_CHANGE_OCTAVE_FAST,
 } from "../src/engine/clock.js";
 import { Tracker, DEFAULTS } from "../src/engine/tracker.js";
-import { danceCount } from "../src/engine/form.js";
+import { danceCount, locate } from "../src/engine/form.js";
 import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS } from "../src/engine/phase-compensator.js";
 import { FPS, HOP, MelBank, RollingSpectrogram, SAMPLE_RATE, N_MELS } from "../src/engine/spectrogram.js";
 import { FormBarFeatures, FormFrameFeatures } from "../src/engine/form-features.js";
@@ -929,6 +929,30 @@ test("Blues requires more than a 12-bar loop and reports all three four-bar grou
   assert.ok(songBars(blues, 32, 0, estimator).every(x => x.status === "manual"));
 });
 
+test("Learns ABAC and ABC without a preset and waits through two cycles", () => {
+  const a = Array(8).fill(0), b = Array(8).fill(5), c = Array(8).fill(9);
+  for (const [roots, expected] of [[[...a, ...b, ...a, ...c], "ABAC"], [[...a, ...b, ...c], "ABC"]]) {
+    const results = songBars(roots, 3 * roots.length);
+    assert.ok(results.slice(0, 2 * roots.length).every(result => result.pattern !== "learned"));
+    const proposals = results.filter(result => result.pattern === "learned");
+    assert.ok(proposals.length > 1, expected);
+    for (const result of proposals) {
+      assert.equal(result.form.sections.map(section => section.name).join(""), expected);
+      assert.ok(result.form.sections.every(section => section.bars === 8));
+      assert.equal(result.section, locate(result.form, result.atBar - result.boundary).name);
+    }
+  }
+});
+
+test("Learns clearly repeated sections with different lengths and ignores short loops", () => {
+  const roots = [...Array(8).fill(0), ...Array(4).fill(5), ...Array(8).fill(0), ...Array(12).fill(9)];
+  const proposal = songBars(roots, 70).find(result => result.pattern === "learned");
+  assert.deepEqual(proposal?.form.sections, [
+    { name: "A", bars: 8 }, { name: "B", bars: 4 }, { name: "A", bars: 8 }, { name: "C", bars: 12 },
+  ]);
+  assert.ok(songBars([0, 5, 0, 7], 100).every(result => result.pattern !== "learned"));
+});
+
 test("Dance beats continue from 1 through 8 across two bars and wrap with the next pair", () => {
   assert.deepEqual([0, 1, 2].flatMap(bar => [1, 2, 3, 4].map(beat => danceCount({ bar, beat }))),
     [1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4]);
@@ -1002,8 +1026,8 @@ test("Auto find reports collected bars, the next target and manual hold remainin
   assert.equal(proposal.barsCollected, 17);
   assert.equal(proposal.targetBars, 32);
   assert.equal(proposal.holdRemaining, 0);
-  for (let index = 17; index < 60; index++) result = estimator.add(featureBar(index, 8));
-  assert.equal(result.barsCollected, 48, "the bar history stops at 48 bars");
+  for (let index = 17; index < 110; index++) result = estimator.add(featureBar(index, 8));
+  assert.equal(result.barsCollected, 97, "the bar history covers two 48-bar cycles and their boundary");
   estimator.manualCorrection();
   const snapshot = estimator.snapshot();
   assert.deepEqual([snapshot.status, snapshot.holdRemaining, snapshot.barsCollected], ["manual", 32, 0]);

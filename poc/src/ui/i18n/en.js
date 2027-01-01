@@ -71,6 +71,7 @@ export default {
   "form.searchUseSong": ({ name }) => `Use ${name}`,
   "form.phrase8": "8-bar phrase",
   "form.aaba": "32-bar AABA",
+  "form.learned": ({ pattern, bars }) => `${bars}-bar repeating form ${pattern}`,
   "form.blues12": "12-bar blues, boogie-woogie",
   "form.phrase4": "4-bar phrase",
   "form.phrase12": "12-bar phrase",

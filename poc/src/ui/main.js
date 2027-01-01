@@ -21,6 +21,7 @@ const clock = new BeatClock();
 const telemetry = new TelemetryLog();
 let activeForm = "phrase8";
 let form = FORMS[activeForm];
+let learnedForm = null;
 const phraseBars = new FormBarFeatures();
 // Studio (recording) by default; live can be chosen in the auto find row and is saved on this device.
 // 기본은 음원 모드. 라이브는 자동 찾기 줄에서 고르고 이 기기에 저장한다.
@@ -242,6 +243,16 @@ function hintLabel(hint) {
   return `${name} ${hint.score.toFixed(2)}`;
 }
 
+function learnedTitle(candidate) {
+  const pattern = candidate.sections.map(section => section.name).join("");
+  const bars = candidate.sections.reduce((sum, section) => sum + section.bars, 0);
+  return t("form.learned", { pattern, bars });
+}
+
+function formTitle(key) {
+  return key === "learned" ? learnedTitle(learnedForm) : t(`form.${key}`);
+}
+
 /**
  * Shows what the automatic form finder is doing: bars collected toward the next milestone,
  * bars left in a manual hold, or the closest unconfirmed candidate. It only shows; it never changes the form.
@@ -259,7 +270,7 @@ function renderPhraseSearch() {
     barsCollected = 0, targetBars = 0, holdRemaining = 0, bestHint } = phraseResult;
   const proposal = listening && status === "proposal";
   $("formAccept").hidden = !proposal;
-  const current = t(`form.${activeForm}`);
+  const current = formTitle(activeForm);
   const args = { current };
   let key;
   if (!listening) {
@@ -268,7 +279,10 @@ function renderPhraseSearch() {
     key = pattern ? (held ? "form.searchSongHeld" : "form.searchSongProposal")
       : (held ? "form.searchProposalHeld" : "form.searchProposal");
     Object.assign(args, { bars: length, strong: confidence >= 0.85 });
-    if (pattern) {
+    if (pattern === "learned") {
+      args.name = learnedTitle(phraseResult.form);
+      args.section = section;
+    } else if (pattern) {
       args.name = t(pattern === "aaba" ? "form.aaba" : "form.searchBlues");
       args.section = pattern === "aaba" ? section : t("form.searchBarRange", {
         first: (section - 1) * 4 + 1, last: section * 4,
@@ -837,14 +851,22 @@ $("diagnostics").addEventListener("toggle", renderStats);
 
 function chooseForm(key) {
   clearTapUndo();
-  if (key !== "auto" && activeForm !== key) {
+  const selected = key === "learned" ? learnedForm : FORMS[key];
+  if (selected && form !== selected) {
     activeForm = key;
-    form = FORMS[key];
+    form = selected;
     clock.clearForm();
     buildMap();
   }
   setPhraseMode();
   renderState();
+}
+
+function renderFormOptions(selected) {
+  const keys = ["auto", ...Object.keys(FORMS)];
+  if (learnedForm) keys.push("learned");
+  $("form").replaceChildren(...keys.map(key => new Option(formTitle(key), key)));
+  $("form").value = selected;
 }
 
 $("form").addEventListener("change", () => chooseForm($("form").value));
@@ -855,7 +877,12 @@ $("listenMode").addEventListener("change", () => {
 $("formAccept").addEventListener("click", () => {
   if (!autoFormSelected() || phraseResult.status !== "proposal") return;
   const key = phraseResult.pattern ?? (phraseResult.phraseBars === 8 ? "phrase8" : "phrase12");
-  $("form").value = key;
+  if (key === "learned") {
+    learnedForm = phraseResult.form;
+    renderFormOptions(key);
+  } else {
+    $("form").value = key;
+  }
   chooseForm(key);
   $("form").focus();
 });
@@ -875,8 +902,7 @@ function renderLanguage() {
   setText("appVersion", t("settings.version", { version: APP_VERSION }));
   renderTapFeedback();
   const selected = $("form").value || "phrase8";
-  $("form").replaceChildren(...["auto", ...Object.keys(FORMS)].map((key) => new Option(t(`form.${key}`), key)));
-  $("form").value = selected;
+  renderFormOptions(selected);
   $("listenMode").replaceChildren(...LISTEN_MODES.map((key) => new Option(t(`mode.${key}`), key)));
   $("listenMode").value = listenMode;
   buildMap();
