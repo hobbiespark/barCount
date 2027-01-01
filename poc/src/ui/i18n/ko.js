@@ -106,6 +106,7 @@ export default {
   "settings.telemetryCount": ({ n }) => `기록 ${n}건`,
   "settings.telemetryDownload": "기록 JSON 내려받기",
   "settings.telemetryClear": "기록 지우기",
+  "settings.version": ({ version }) => `버전 ${version}`,
 
   "error.insecure": "마이크는 https 주소나 localhost에서만 쓸 수 있습니다.",
   "error.unsupported": "이 브라우저는 마이크 분석을 지원하지 않습니다. 최신 Chrome이나 Edge로 열어 주세요.",

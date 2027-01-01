@@ -106,6 +106,7 @@ export default {
   "settings.telemetryCount": ({ n }) => (n === 1 ? "1 event stored" : `${n} events stored`),
   "settings.telemetryDownload": "Download log (JSON)",
   "settings.telemetryClear": "Clear log",
+  "settings.version": ({ version }) => `Version ${version}`,
 
   "error.insecure": "The microphone works only on https addresses or localhost.",
   "error.unsupported": "This browser does not support microphone analysis. Open the page in a recent version of Chrome or Edge.",
