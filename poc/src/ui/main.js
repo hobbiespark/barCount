@@ -2,6 +2,7 @@ import { BeatClock } from "../engine/clock.js";
 import { danceCount, FORMS, locate } from "../engine/form.js";
 import { FormBarFeatures } from "../engine/form-features.js";
 import { PhraseEstimator } from "../engine/form-estimator.js";
+import { LISTEN_MODES, pickListenMode, readListenMode, saveListenMode } from "../engine/listen-mode.js";
 import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS, TAP_UNDO_MS } from "../engine/phase-compensator.js";
 import { SAMPLE_RATE } from "../engine/spectrogram.js";
 import { Microphone, listDevices, looksBluetooth, unsupportedReason } from "../io/microphone.js";
@@ -21,7 +22,10 @@ const telemetry = new TelemetryLog();
 let activeForm = "phrase8";
 let form = FORMS[activeForm];
 const phraseBars = new FormBarFeatures();
-const phraseEstimator = new PhraseEstimator();
+// Studio (recording) by default; live can be chosen in the auto find row and is saved on this device.
+// 기본은 음원 모드. 라이브는 자동 찾기 줄에서 고르고 이 기기에 저장한다.
+let listenMode = readListenMode();
+const phraseEstimator = new PhraseEstimator({ mode: listenMode });
 let phraseGeneration = 0;
 let phraseResult = { status: "collecting" };
 let phraseGrid = null;
@@ -231,6 +235,19 @@ function renderState() {
   renderPhraseSearch();
 }
 
+function hintLabel(hint) {
+  const name = hint.kind === "song"
+    ? t(hint.pattern === "aaba" ? "form.searchHintAaba" : "form.searchHintBlues")
+    : t("form.searchHintBars", { bars: hint.phraseBars });
+  return `${name} ${hint.score.toFixed(2)}`;
+}
+
+/**
+ * Shows what the automatic form finder is doing: bars collected toward the next milestone,
+ * bars left in a manual hold, or the closest unconfirmed candidate. It only shows; it never changes the form.
+ * 자동 찾기가 지금 하는 일을 보여 준다: 다음 기준까지 모은 마디, 수동 보류의 남은 마디, 문턱에 못 미친 가장 가까운 후보.
+ * 보여 주기만 하며 구조를 바꾸지 않는다.
+ */
 function renderPhraseSearch() {
   const auto = autoFormSelected();
   $("formSearch").hidden = !auto;
@@ -238,19 +255,43 @@ function renderPhraseSearch() {
     setText("formSearchStatus", "");
     return;
   }
-  const { status, phraseBars: length, confidence, pattern, section } = phraseResult;
+  const { status, phraseBars: length, confidence, pattern, section, held,
+    barsCollected = 0, targetBars = 0, holdRemaining = 0, bestHint } = phraseResult;
   const proposal = listening && status === "proposal";
   $("formAccept").hidden = !proposal;
-  const key = !listening ? "form.searchIdle"
-    : proposal ? (pattern ? "form.searchSongProposal" : "form.searchProposal")
-    : status === "weak" ? "form.searchWeak"
-    : status === "manual" ? "form.searchManual" : "form.searchListening";
-  const args = { bars: length, current: t(`form.${activeForm}`), strong: confidence >= 0.85 };
-  if (pattern) {
-    args.name = t(pattern === "aaba" ? "form.aaba" : "form.searchBlues");
-    args.section = pattern === "aaba" ? section : t("form.searchBarRange", {
-      first: (section - 1) * 4 + 1, last: section * 4,
-    });
+  const current = t(`form.${activeForm}`);
+  const args = { current };
+  let key;
+  if (!listening) {
+    key = "form.searchIdle";
+  } else if (proposal) {
+    key = pattern ? (held ? "form.searchSongHeld" : "form.searchSongProposal")
+      : (held ? "form.searchProposalHeld" : "form.searchProposal");
+    Object.assign(args, { bars: length, strong: confidence >= 0.85 });
+    if (pattern) {
+      args.name = t(pattern === "aaba" ? "form.aaba" : "form.searchBlues");
+      args.section = pattern === "aaba" ? section : t("form.searchBarRange", {
+        first: (section - 1) * 4 + 1, last: section * 4,
+      });
+    }
+  } else if (status === "manual") {
+    key = "form.searchManual";
+    args.remaining = holdRemaining;
+  } else if (status === "weak") {
+    args.collected = barsCollected;
+    if (bestHint) {
+      key = "form.searchWeakHint";
+      args.hint = hintLabel(bestHint);
+    } else {
+      key = "form.searchWeak";
+    }
+  } else if (barsCollected >= targetBars) {
+    key = "form.searchChecking";
+    args.collected = barsCollected;
+  } else {
+    key = "form.searchCollecting";
+    args.collected = barsCollected;
+    args.target = targetBars;
   }
   setText("formSearchStatus", t(key, args));
   if (proposal) setText("formAccept", t(pattern ? "form.searchUseSong" : "form.searchAccept", args));
@@ -259,12 +300,22 @@ function renderPhraseSearch() {
 function resetPhraseWindow() {
   phraseBars.reset();
   phraseGrid = null;
-  phraseResult = { status: phraseEstimator.hold ? "manual" : "collecting" };
+  phraseResult = phraseEstimator.snapshot();
 }
 
-function resetPhraseSearch(hold = 0) {
-  phraseEstimator.reset(hold);
+function resetPhraseSearch(hold = 0, { keepSuggestion = false } = {}) {
+  if (keepSuggestion) phraseEstimator.softReset(hold);
+  else phraseEstimator.reset(hold);
   resetPhraseWindow();
+}
+
+function setListenMode(mode) {
+  listenMode = pickListenMode(mode);
+  if (!phraseEstimator.setMode(listenMode)) return;
+  // New thresholds apply from the next bar; the collected history stays.
+  // 다음 마디부터 새 문턱을 쓰고, 모아 둔 이력은 남긴다.
+  phraseResult = phraseEstimator.snapshot();
+  renderPhraseSearch();
 }
 
 function setPhraseMode() {
@@ -289,7 +340,7 @@ function updatePhraseSearch(data) {
     return;
   }
   if (!clock.running || !clock.settled) {
-    if (phraseGrid) resetPhraseSearch(phraseEstimator.hold);
+    if (phraseGrid) resetPhraseSearch(phraseEstimator.hold, { keepSuggestion: true });
     return;
   }
   if (data.phrase?.mode !== phraseGeneration) return;
@@ -299,7 +350,7 @@ function updatePhraseSearch(data) {
   if (phraseGrid) {
     const expected = phraseGrid.time + (reference - phraseGrid.reference) * phraseGrid.period;
     if (clock.barStart !== phraseGrid.barStart || Math.abs(clock.timeOf(reference) - expected) > 0.3 * clock.period) {
-      resetPhraseSearch(phraseEstimator.hold);
+      resetPhraseSearch(phraseEstimator.hold, { keepSuggestion: true });
     }
   }
   // Keep the history across a brief confidence dip on the same stable grid.
@@ -797,6 +848,10 @@ function chooseForm(key) {
 }
 
 $("form").addEventListener("change", () => chooseForm($("form").value));
+$("listenMode").addEventListener("change", () => {
+  setListenMode($("listenMode").value);
+  saveListenMode(listenMode);
+});
 $("formAccept").addEventListener("click", () => {
   if (!autoFormSelected() || phraseResult.status !== "proposal") return;
   const key = phraseResult.pattern ?? (phraseResult.phraseBars === 8 ? "phrase8" : "phrase12");
@@ -822,6 +877,8 @@ function renderLanguage() {
   const selected = $("form").value || "phrase8";
   $("form").replaceChildren(...["auto", ...Object.keys(FORMS)].map((key) => new Option(t(`form.${key}`), key)));
   $("form").value = selected;
+  $("listenMode").replaceChildren(...LISTEN_MODES.map((key) => new Option(t(`mode.${key}`), key)));
+  $("listenMode").value = listenMode;
   buildMap();
   renderState();
   renderLevel();

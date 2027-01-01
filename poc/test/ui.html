@@ -37,7 +37,7 @@
   const used = [
     ...[...page.querySelectorAll("[data-i18n]")].map((el) => el.dataset.i18n),
     ...[...page.querySelectorAll("[data-i18n-label]")].map((el) => el.dataset.i18nLabel),
-    ...[...script.matchAll(/"((?:status|hint|count|bar|map|cue|action|form|adjust|lock|settings|level|error|warn|value)\.[\w.]+)"/g)].map((m) => m[1]),
+    ...[...script.matchAll(/"((?:status|hint|count|bar|map|cue|action|form|adjust|lock|settings|level|error|warn|value|mode)\.[\w.]+)"/g)].map((m) => m[1]),
     ...[...script.matchAll(/setStat\("(\w+)"/g)].map((m) => `stat.${m[1]}`),
     ...Object.keys(FORMS).map((key) => `form.${key}`),
     ...["loading", "ready", "requesting", "detecting", "check", "counting", "silent", "error", "unsupported"].map((s) => `status.${s}`),

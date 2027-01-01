@@ -23,7 +23,8 @@ import { danceCount } from "../src/engine/form.js";
 import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS } from "../src/engine/phase-compensator.js";
 import { FPS, HOP, MelBank, RollingSpectrogram, SAMPLE_RATE, N_MELS } from "../src/engine/spectrogram.js";
 import { FormBarFeatures, FormFrameFeatures } from "../src/engine/form-features.js";
-import { PhraseEstimator } from "../src/engine/form-estimator.js";
+import { PhraseEstimator, PROFILES, barSimilarity } from "../src/engine/form-estimator.js";
+import { LISTEN_MODES, LISTEN_MODE_KEY, pickListenMode, readListenMode, saveListenMode } from "../src/engine/listen-mode.js";
 import { synthSwing } from "./swing-synth.js";
 import {
   TelemetryLog,
@@ -709,7 +710,7 @@ test("i18n: every message exists in both languages and matches usage", async () 
   const used = [
     ...[...page.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]),
     ...[...page.matchAll(/data-i18n-label="([^"]+)"/g)].map((m) => m[1]),
-    ...[...script.matchAll(/"((?:status|hint|count|bar|map|cue|action|form|adjust|lock|settings|level|error|warn|value)\.[\w.]+)"/g)].map((m) => m[1]),
+    ...[...script.matchAll(/"((?:status|hint|count|bar|map|cue|action|form|adjust|lock|settings|level|error|warn|value|mode)\.[\w.]+)"/g)].map((m) => m[1]),
     ...[...script.matchAll(/setStat\("(\w+)"/g)].map((m) => `stat.${m[1]}`),
     ...["auto", "phrase8", "aaba", "blues12", "phrase4", "phrase12", "phrase16", "none"].map((key) => `form.${key}`),
     ...["loading", "ready", "requesting", "detecting", "check", "counting", "silent", "error", "unsupported"].map((s) => `status.${s}`),
@@ -864,7 +865,7 @@ test("A confidence dip keeps the history but cannot publish a candidate", () => 
   assert.equal(estimator.add(featureBar(17, 8), true).status, "proposal");
 });
 
-async function syntheticFormProposals(options, bars) {
+async function syntheticFormProposals(options, bars, mode = "studio") {
   const bytes = await readFile(join(here, "../model/mel_filterbank.bin"));
   const melBank = new MelBank(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4));
   const bpm = 160;
@@ -875,7 +876,7 @@ async function syntheticFormProposals(options, bars) {
   spectrum.capturePitch = true;
   const frames = new FormFrameFeatures(melBank);
   const collector = new FormBarFeatures();
-  const estimator = new PhraseEstimator();
+  const estimator = new PhraseEstimator({ mode });
   const proposals = [];
   for (let i = 0; i < samples.length; i += HOP * 10) {
     spectrum.push(samples.subarray(i, i + HOP * 10));
@@ -941,6 +942,277 @@ test("Synthetic audio produces AABA bridge and blues turnaround candidates", asy
   const blues = (await syntheticFormProposals({ songForm: "blues12" }, 48)).filter(x => x.pattern === "blues12");
   assert.ok(blues.some(x => x.section === 3), "blues turnaround");
   assert.ok(blues.filter(x => x.boundary % 12 === 0).length / blues.length >= 0.75, "blues phase");
+});
+
+// --- Auto find progress and studio/live mode ---
+// --- 자동 찾기 진행률과 음원/라이브 모드 ---
+
+const nearChroma = (note, main = 0.7, spread = 0.505) => Array.from({ length: 12 }, (_, n) =>
+  n === note ? main : n === (note + 3) % 12 || n === (note + 6) % 12 ? spread : 0);
+const noteBar = (index, note, accentEvery = 8) => ({
+  index,
+  chroma: Array.from({ length: 12 }, (_, n) => Number(n === note)),
+  energy: [0.5, 0.3, 0.2],
+  accent: index % accentEvery === 0 ? 0.9 : 0.2,
+});
+const nearRoots = [0, 2, 4, 7, 5, 2, 7, 0];
+// Every second 8-bar cycle is a softened repeat: the chroma cosine against the exact cycle is 0.70.
+// 두 번째 8마디 주기를 부드럽게 바꿔 정확한 주기와의 크로마 코사인이 0.70이 되게 한다.
+const nearRepeatBars = (count) => Array.from({ length: count }, (_, index) => {
+  const note = nearRoots[index % 8];
+  const bar = noteBar(index, note);
+  return Math.floor(index / 8) % 2 === 0 ? bar : { ...bar, chroma: nearChroma(note) };
+});
+
+const nearAabaChroma = (note) => Array.from({ length: 12 }, (_, n) =>
+  n === note ? 0.76 : n === (note + 4) % 12 || n === (note + 7) % 12 ? 0.46 : 0);
+const nearAabaRoots = { a: [0, 2, 4, 7, 5, 2, 7, 0], b: [1, 1, 8, 8, 6, 6, 11, 11] };
+// A1 is exact and A2, B, A3 are softened: every A-pair is below the studio 0.80 gate and above the live 0.72 gate.
+// A1은 정확하고 A2·B·A3은 부드럽게 바꿔 A끼리 유사도가 음원 문턱 0.80 아래, 라이브 문턱 0.72 위에 있게 한다.
+function nearAabaBars(count) {
+  const bars = [];
+  let index = 0;
+  for (let cycle = 0; bars.length < count; cycle++) {
+    for (const [block, roots] of [["a1", nearAabaRoots.a], ["a2", nearAabaRoots.a], ["b", nearAabaRoots.b], ["a3", nearAabaRoots.a]]) {
+      for (const root of roots) {
+        if (bars.length >= count) break;
+        const note = block === "b" ? (root + 5) % 12 : root;
+        const bar = noteBar(index++, note, 32);
+        bars.push(block === "a1" ? bar : { ...bar, chroma: nearAabaChroma(note) });
+      }
+    }
+  }
+  return bars;
+}
+
+test("Auto find reports collected bars, the next target and manual hold remaining", () => {
+  const estimator = new PhraseEstimator();
+  assert.equal(estimator.mode, "studio", "studio is the default mode");
+  const first = estimator.add(featureBar(0, 8));
+  assert.equal(first.status, "collecting");
+  assert.equal(first.barsCollected, 1);
+  assert.equal(first.targetBars, 16);
+  assert.equal(first.holdRemaining, 0);
+  let result;
+  for (let index = 1; index < 16; index++) result = estimator.add(featureBar(index, 8));
+  assert.equal(result.barsCollected, 16);
+  assert.equal(result.targetBars, 32);
+  const proposal = estimator.add(featureBar(16, 8));
+  assert.equal(proposal.status, "proposal");
+  assert.equal(proposal.barsCollected, 17);
+  assert.equal(proposal.targetBars, 32);
+  assert.equal(proposal.holdRemaining, 0);
+  for (let index = 17; index < 60; index++) result = estimator.add(featureBar(index, 8));
+  assert.equal(result.barsCollected, 48, "the bar history stops at 48 bars");
+  estimator.manualCorrection();
+  const snapshot = estimator.snapshot();
+  assert.deepEqual([snapshot.status, snapshot.holdRemaining, snapshot.barsCollected], ["manual", 32, 0]);
+  for (let index = 0; index < 32; index++) {
+    result = estimator.add(featureBar(index, 8));
+    assert.equal(result.status, "manual");
+    assert.equal(result.holdRemaining, 31 - index);
+  }
+  assert.equal(estimator.add(featureBar(32, 8)).status, "collecting");
+});
+
+test("Studio keeps the original weights while live raises harmony and relaxes the repeat gate", () => {
+  assert.equal(PROFILES.studio.harmony, 0.85);
+  assert.equal(PROFILES.studio.energy, 0.15);
+  assert.equal(PROFILES.live.harmony, 0.95);
+  assert.equal(PROFILES.live.energy, 0.05);
+  assert.ok(PROFILES.live.repeat.minScore < PROFILES.studio.repeat.minScore);
+  assert.ok(PROFILES.live.aaba.minSame < PROFILES.studio.aaba.minSame);
+  assert.ok(PROFILES.live.blues.home < PROFILES.studio.blues.home);
+  // Same harmony, different timbre: live cares less about the energy difference.
+  // 화성은 같고 음색만 다를 때: 라이브가 에너지 차이의 영향을 덜 받는다.
+  const same = { chroma: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], energy: [1, 0, 0] };
+  const timbreShift = { chroma: same.chroma, energy: [0, 0, 1] };
+  assert.ok(barSimilarity(same, timbreShift, "live") > barSimilarity(same, timbreShift, "studio"));
+  // Different harmony, same timbre: the harmonic share decides more in live.
+  // 화성만 다르고 음색은 같을 때: 라이브에서 화성 비중이 더 크게 작용한다.
+  const otherHarmony = { chroma: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], energy: same.energy };
+  assert.ok(barSimilarity(same, otherHarmony, "studio") > barSimilarity(same, otherHarmony, "live"));
+  // The same softened 8-bar repeat scores 0.745 in studio (below 0.75) and 0.715 in live (above 0.68).
+  // 같은 부드러운 8마디 반복의 점수는 음원 0.745(문턱 0.75 미달), 라이브 0.715(문턱 0.68 통과)이다.
+  const bars = nearRepeatBars(36);
+  const studio = new PhraseEstimator({ mode: "studio" });
+  const live = new PhraseEstimator({ mode: "live" });
+  let studioResult;
+  let liveProposal;
+  for (const bar of bars) {
+    studioResult = studio.add(bar);
+    const result = live.add(bar);
+    if (!liveProposal && result.status === "proposal") liveProposal = result;
+  }
+  assert.equal(studioResult.status, "weak");
+  assert.equal(liveProposal?.phraseBars, 8);
+  assert.ok(liveProposal.confidence >= PROFILES.live.repeat.minConfidence);
+});
+
+test("Live relaxes the AABA gate while studio keeps the original one", () => {
+  const bars = nearAabaBars(40);
+  const run = (mode) => {
+    const estimator = new PhraseEstimator({ mode });
+    return bars.map((bar) => estimator.add(bar));
+  };
+  assert.equal(run("studio").some((r) => r.pattern === "aaba"), false);
+  assert.ok(run("live").some((r) => r.pattern === "aaba"));
+});
+
+test("After 32 bars a below-threshold candidate appears only as an unconfirmed hint", () => {
+  const estimator = new PhraseEstimator({ mode: "studio" });
+  let result;
+  for (const bar of nearRepeatBars(36)) result = estimator.add(bar);
+  assert.equal(result.status, "weak");
+  assert.deepEqual(result.bestHint, { kind: "phrase", phraseBars: 8, bars: 8, score: result.bestHint.score });
+  assert.ok(result.bestHint.score >= 0.5 && result.bestHint.score < 1, `score ${result.bestHint.score}`);
+  const aaba = new PhraseEstimator({ mode: "studio" });
+  let aabaResult;
+  for (const bar of nearAabaBars(40)) aabaResult = aaba.add(bar);
+  assert.equal(aabaResult.status, "weak");
+  assert.equal(aabaResult.bestHint?.kind, "song");
+  assert.equal(aabaResult.bestHint?.pattern, "aaba");
+  const early = new PhraseEstimator();
+  let earlyResult;
+  for (const bar of nearRepeatBars(24)) earlyResult = early.add(bar);
+  assert.equal(earlyResult.status, "weak");
+  assert.equal(earlyResult.bestHint, undefined, "no hint before one full chorus");
+});
+
+test("Live holds the last stable suggestion through a downbeat dip while studio reports weak", () => {
+  const studio = new PhraseEstimator({ mode: "studio" });
+  for (let index = 0; index < 17; index++) studio.add(featureBar(index, 8));
+  assert.equal(studio.add(featureBar(17, 8), false).status, "weak");
+
+  const live = new PhraseEstimator({ mode: "live" });
+  let proposal;
+  for (let index = 0; index < 17; index++) proposal = live.add(featureBar(index, 8));
+  assert.equal(proposal.status, "proposal");
+  for (let index = 17; index < 17 + PROFILES.live.stableBars; index++) {
+    const held = live.add(featureBar(index, 8), false);
+    assert.equal(held.status, "proposal");
+    assert.equal(held.held, true);
+    assert.equal(held.phraseBars, 8);
+    assert.equal(held.atBar, proposal.atBar);
+  }
+  const expired = live.add(featureBar(17 + PROFILES.live.stableBars, 8), false);
+  assert.equal(expired.status, "weak");
+  assert.notEqual(expired.held, true);
+});
+
+test("Live keeps the held suggestion across a grid reset and studio clears it", () => {
+  for (const mode of ["studio", "live"]) {
+    const estimator = new PhraseEstimator({ mode });
+    for (let index = 0; index < 17; index++) estimator.add(featureBar(index, 8));
+    estimator.softReset(0);
+    const snapshot = estimator.snapshot();
+    if (mode === "live") {
+      assert.equal(snapshot.status, "proposal");
+      assert.equal(snapshot.held, true);
+      assert.equal(snapshot.barsCollected, 0);
+      const next = estimator.add(featureBar(17, 8));
+      assert.equal(next.status, "proposal");
+      assert.equal(next.held, true);
+    } else {
+      assert.equal(snapshot.status, "collecting");
+      assert.notEqual(snapshot.held, true);
+    }
+  }
+});
+
+test("Manual correction holds 32 bars in studio and 16 in live", () => {
+  for (const [mode, hold] of [["studio", 32], ["live", 16]]) {
+    const estimator = new PhraseEstimator({ mode });
+    estimator.manualCorrection();
+    assert.deepEqual([estimator.snapshot().status, estimator.snapshot().holdRemaining], ["manual", hold]);
+    for (let index = 0; index < hold; index++) {
+      const result = estimator.add(featureBar(index, 8));
+      assert.equal(result.status, "manual");
+      assert.equal(result.holdRemaining, hold - 1 - index);
+    }
+    const after = estimator.add(featureBar(hold, 8));
+    assert.notEqual(after.status, "manual");
+    assert.equal(after.holdRemaining, 0);
+  }
+});
+
+test("Listen mode defaults to studio, accepts live and survives blocked storage", () => {
+  assert.deepEqual(LISTEN_MODES, ["studio", "live"]);
+  assert.equal(pickListenMode(null), "studio");
+  assert.equal(pickListenMode("unknown"), "studio");
+  assert.equal(pickListenMode("live"), "live");
+  const storage = fakeStorage();
+  assert.equal(readListenMode(storage), "studio");
+  saveListenMode("live", storage);
+  assert.equal(storage.getItem(LISTEN_MODE_KEY), "live");
+  assert.equal(readListenMode(storage), "live");
+  saveListenMode("bogus", storage);
+  assert.equal(readListenMode(storage), "studio");
+  const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+  assert.equal(readListenMode(blocked), "studio");
+  assert.doesNotThrow(() => saveListenMode("live", blocked));
+});
+
+test("i18n: auto find progress, hint and mode messages exist in both languages", async () => {
+  for (const key of ["mode.label", "mode.studio", "mode.live", "form.searchIdle", "form.searchCollecting",
+    "form.searchChecking", "form.searchWeak", "form.searchWeakHint", "form.searchManual",
+    "form.searchProposal", "form.searchProposalHeld", "form.searchSongProposal", "form.searchSongHeld",
+    "form.searchHintAaba", "form.searchHintBlues", "form.searchHintBars", "form.searchBlues"]) {
+    assert.ok(key in ko && key in en, `missing translation: ${key}`);
+  }
+  assert.equal(ko["form.searchCollecting"]({ collected: 18, target: 32, current: "8마디 프레이즈" }), "자동 분석 중 (18/32마디) · 현재 8마디 프레이즈");
+  assert.equal(en["form.searchCollecting"]({ collected: 18, target: 32, current: "8-bar phrase" }), "Auto analysis (18/32 bars) · Current: 8-bar phrase");
+  assert.equal(ko["form.searchManual"]({ remaining: 20, current: "8마디 프레이즈" }), "수동 보정 후 대기 (20마디 남음) · 현재 8마디 프레이즈");
+  assert.equal(ko["form.searchWeak"]({ collected: 24, current: "8마디 프레이즈" }), "신호가 약해 유지 중 (24마디) · 현재 8마디 프레이즈");
+  assert.equal(ko["form.searchWeakHint"]({ hint: "AABA 0.52", current: "8마디 프레이즈" }), "신호가 약해 유지 중 · 후보 미확정, 가장 근접: AABA 0.52 · 현재 8마디 프레이즈");
+  assert.match(en["form.searchWeakHint"]({ hint: "AABA 0.52", current: "8-bar phrase" }), /candidate unconfirmed/);
+  assert.equal(en["form.searchManual"]({ remaining: 1, current: "8-bar phrase" }), "Waiting after manual correction (1 bar left) · Current: 8-bar phrase");
+  assert.equal(ko["form.searchHintBars"]({ bars: 8 }), "8마디");
+  assert.equal(en["form.searchHintBars"]({ bars: 8 }), "8-bar");
+  assert.equal(ko["mode.studio"], "음원 (기본)");
+  assert.equal(ko["mode.live"], "라이브 / 변주");
+  assert.equal(en["mode.studio"], "Studio (default)");
+  assert.equal(en["mode.live"], "Live / variations");
+  const page = await readFile(join(here, "../index.html"), "utf8");
+  assert.match(page, /<select id="listenMode"[^>]*data-i18n-label="mode.label"/);
+});
+
+test("Live mode finds synthetic 8-bar and AABA candidates too", async () => {
+  const eight = await syntheticFormProposals({ phraseBars: 8, room: true }, 37, "live");
+  assert.ok(eight.some((result) => result.phraseBars === 8));
+  const aaba = (await syntheticFormProposals({ songForm: "aaba", room: true }, 68, "live"))
+    .filter((result) => result.pattern === "aaba");
+  assert.ok(aaba.some((result) => result.section === "B"), "AABA bridge");
+});
+
+test("Live mode does not turn noise into proposals", async () => {
+  const bytes = await readFile(join(here, "../model/mel_filterbank.bin"));
+  const melBank = new MelBank(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4));
+  const period = 60 / 160;
+  const lead = 0.6;
+  for (const seed of [1, 2]) {
+    const length = Math.floor((lead + period * 4 * 40) * SAMPLE_RATE);
+    const samples = new Float32Array(length);
+    let state = seed;
+    const rand = () => (state = (state * 48271) % 2147483647) / 2147483647;
+    for (let i = 0; i < length; i++) samples[i] = (rand() * 2 - 1) * 0.12;
+    const spectrum = new RollingSpectrogram(melBank, FPS * 2);
+    spectrum.capturePitch = true;
+    const frames = new FormFrameFeatures(melBank);
+    const collector = new FormBarFeatures();
+    const estimator = new PhraseEstimator({ mode: "live" });
+    let bars = 0;
+    for (let i = 0; i < samples.length; i += HOP * 10) {
+      spectrum.push(samples.subarray(i, i + HOP * 10));
+      for (const bar of collector.push(frames.read(spectrum.frames), lead, period)) {
+        bars++;
+        const result = estimator.add(bar);
+        assert.notEqual(result.status, "proposal", `noise seed ${seed} bar ${bars} must not propose`);
+        assert.equal(result.bestHint, undefined, `noise seed ${seed} bar ${bars} must not hint`);
+      }
+    }
+    assert.ok(bars >= 36, `expected 36+ noise bars, got ${bars}`);
+  }
 });
 
 // --- Runner ---
