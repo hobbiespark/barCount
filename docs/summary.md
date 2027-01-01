@@ -158,6 +158,10 @@ src/io    spectrogram.js     model.js           estimate.js  clock.js    form.js
 
   **곡이 바뀔 때**: 템포가 달라지거나 조용해지면 앞 곡에 맞춘 첫 박과 코러스 위치를 버립니다.
 
+- **Auto find progress and Studio/Live mode**: the auto find line shows the bars collected toward the next milestone (16 for the minimum history, 32 for one AABA chorus), the bars left in a manual hold, or the closest below-threshold candidate marked "unconfirmed". Studio (default) keeps the original thresholds. Live raises the harmonic share of bar similarity to 0.95 and lowers energy/timbre to 0.05, relaxes the repeat, AABA and blues gates, holds the last stable suggestion for up to 8 bars through a shaky downbeat or tempo change, and shortens the manual correction hold to 16 bars. Neither mode changes the form without acceptance.
+
+  **자동 찾기 진행률과 음원/라이브 모드**: 자동 찾기 줄에 다음 기준까지 모은 마디(최소 이력 16, AABA 한 코러스 32), 수동 보류의 남은 마디, 문턱에 못 미친 가장 가까운 후보를 "후보 미확정"으로 보여 줍니다. 음원(기본)은 기존 문턱을 유지합니다. 라이브는 마디 유사도의 화성 비중을 0.95로 높이고 에너지·음색 비중을 0.05로 낮추며 반복·AABA·블루스 문턱을 완화하고, 첫 박이 흔들리거나 템포가 바뀌는 동안 직전 안정 제안을 최대 8마디 유지하며, 수동 보정 보류를 16마디로 줄입니다. 어느 모드도 수락 없이 구조를 바꾸지 않습니다.
+
 - **Hardware**: uses the GPU (WebGPU) first. If that is not available, it runs on the CPU and shortens the listening window from 10 seconds to 6.
 
   **실행 장치**: GPU(WebGPU)를 먼저 쓰고, 안 되면 CPU에서 듣는 길이를 10초에서 6초로 줄여 돌립니다.

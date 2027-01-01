@@ -56,9 +56,11 @@ The page is available in Korean and English. It follows the browser language, an
 
 5. Choose the song form above the number and tap "New phrase start" or "New chorus start" when you hear its first beat. The page then shows how many bars are left until the next change.
    With 32-bar AABA, press A1, A2, B or A3 to set the current section. **Auto find** can suggest AABA or 12-bar blues with an estimated section, or a simpler 8- or 12-bar phrase. It keeps the current form and timing until you accept a form. Set the start yourself after changing forms.
+   While Auto find is on, the line under the menu shows the bars collected toward the next milestone (16 bars for the minimum history, 32 for one AABA chorus), the bars left after a manual correction, or the closest candidate marked unconfirmed. The **Studio / live** choice on that line keeps the original recording thresholds in Studio (default); Live raises the harmonic share of bar similarity, lowers the energy/timbre share, relaxes the repeat and AABA/blues gates, holds the last stable suggestion through a briefly unstable downbeat or tempo change, and shortens the manual hold from 32 to 16 bars. Suggestions never change the form without your acceptance.
 
    숫자 위에서 곡의 구조를 고르고 첫 박이 들릴 때 "새 프레이즈 시작" 또는 "새 코러스 시작"을 누르면, 다음 전환까지 남은 마디를 알려 줍니다.
    32마디 AABA에서는 A1, A2, B, A3을 눌러 지금 부분을 맞출 수 있습니다. **자동 찾기**는 AABA·12마디 블루스와 추정 구간, 또는 8마디·12마디 프레이즈를 제안합니다. 수락 전에는 현재 구조와 카운트를 유지합니다. 구조를 바꿨다면 시작점을 직접 맞추세요.
+   자동 찾기를 켜면 메뉴 아래 줄에 다음 기준까지 모은 마디(최소 이력 16마디, AABA 한 코러스 32마디), 수동 보정 뒤 남은 마디, 문턱에 못 미친 가장 가까운 후보가 “후보 미확정”으로 표시됩니다. 같은 줄의 **음원 / 라이브** 선택에서 음원(기본)은 기존 음원 문턱을 그대로 쓰고, 라이브는 마디 유사도의 화성 비중을 높이고 에너지·음색 비중을 낮추며 반복·AABA·블루스 문턱을 완화하고, 첫 박이 잠시 흔들리거나 템포가 바뀌는 동안 직전 안정 제안을 유지하며, 수동 보정 뒤 보류를 32마디에서 16마디로 줄입니다. 어느 쪽도 수락 없이 구조를 바꾸지 않습니다.
 
 6. Taps use a 250 ms offset. If you hear the music over Bluetooth, turn on "Listening over Bluetooth" in Settings to use 550 ms. Use Adjust to move the count by half a beat or one beat. Undo a tap within 3 seconds with the Undo button or `U`.
 
