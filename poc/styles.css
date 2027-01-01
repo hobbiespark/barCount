@@ -367,7 +367,7 @@ dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .cue.known { font-size: clamp(0.875rem, 3.8vw, 1.125rem); }
   .dock, .fixes { gap: clamp(0.25rem, 0.9dvh, 0.5rem); }
   .fixes button { min-height: clamp(2.375rem, 8dvh, 3.25rem); }
-  .toggle { min-height: clamp(2.125rem, 6.2dvh, 2.75rem); }
+  .toggle { min-height: 2.75rem; }
   .sheet { padding-top: 0.5rem; padding-bottom: 0.875rem; }
   .sheetHead .quiet { min-height: 2.25rem; }
   fieldset { margin-top: 0.5rem; }
