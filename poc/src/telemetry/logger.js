@@ -18,6 +18,8 @@
 // 이벤트는 HobbiesPark 텔레메트리 봉투 Schema v1(플랫폼 종합 전략 5.5.3)을 따르므로 나중에
 // https://hobbiespark.onrender.com/api/v1/telemetry로 모양을 바꾸지 않고 보낼 수 있다. 1단계에서는 어디로도 보내지 않는다.
 
+import { APP_VERSION } from "../version.js";
+
 export const SCHEMA_VERSION = 1;
 export const APP_ID = "barcount";
 export const MAX_EVENTS = 2000;
@@ -167,7 +169,14 @@ export class TelemetryLog {
   record(event, payload = {}) {
     if (!this.enabled || !ALLOWED.has(event)) return null;
     const ts = new Date(this.now()).toISOString().replace(/\.\d{3}Z$/, "Z");
-    const envelope = { schemaVersion: SCHEMA_VERSION, app: APP_ID, ts, event, payload: sanitizePayload(payload) };
+    const envelope = {
+      schemaVersion: SCHEMA_VERSION,
+      app: APP_ID,
+      app_version: APP_VERSION,
+      ts,
+      event,
+      payload: sanitizePayload(payload),
+    };
     this.events.push(envelope);
     // Ring buffer: the oldest event goes first.
     // 링 버퍼: 가장 오래된 기록부터 덮어쓴다.

@@ -146,6 +146,16 @@ The model is `small0` from [Beat This!](https://github.com/CPJKU/beat_this) (MIT
 
 모델은 [Beat This!](https://github.com/CPJKU/beat_this)(MIT)의 `small0`을 `poc/tools/export_model.py`로 변환한 것입니다.
 
+## Version / 버전
+
+The version uses three zero-padded numbers, `000.MMM.PPP`, the same scheme as RallyScope (current: `000.001.000`).
+`poc/src/version.js` is the single source of truth; `poc/package.json` and the Settings screen must match it.
+The number has three parts: major (first 3 digits) rises when the counting model or stored data stops being compatible; minor (middle 3 digits) rises when a user-visible feature is added; patch (last 3 digits) rises for fixes and internal work.
+
+버전은 RallyScope와 같은 3자리 zero-padded 체계 `000.MMM.PPP`를 씁니다(현재 `000.001.000`).
+`poc/src/version.js`가 단일 진실 공급원이며, `poc/package.json`과 설정 화면이 이 값과 같아야 합니다.
+버전은 세 부분입니다: major(앞 3자리)는 카운트 모델이나 저장 데이터가 호환되지 않을 때, minor(가운데 3자리)는 사용자가 보는 기능을 추가했을 때, patch(뒤 3자리)는 기능 추가 없는 수정과 내부 작업에서 올립니다.
+
 ## Writing conventions / 작성 규칙
 
 This repository is public, so descriptions are written in English first and Korean second. This applies to documents, code comments, commit messages and pull requests.

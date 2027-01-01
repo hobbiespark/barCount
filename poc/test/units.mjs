@@ -36,6 +36,7 @@ import {
   sanitizePayload,
 } from "../src/telemetry/logger.js";
 import { clockError, correctionDelta } from "../src/telemetry/labels.js";
+import { APP_VERSION } from "../src/version.js";
 import en from "../src/ui/i18n/en.js";
 import ko from "../src/ui/i18n/ko.js";
 
@@ -454,6 +455,7 @@ test("Telemetry: records the Schema v1 envelope only when on and persists it", (
   assert.deepEqual(event, {
     schemaVersion: SCHEMA_VERSION,
     app: APP_ID,
+    app_version: APP_VERSION,
     ts: "2026-12-30T09:00:00Z",
     event: "barcount.inference.summary",
     payload: { bpm: 168.4, confidence: 0.91, intervalSeconds: 0.25 },
@@ -508,9 +510,10 @@ test("Telemetry: JSON export has the batch envelope and valid events", () => {
   const parsed = JSON.parse(log.toJSON());
   assert.equal(parsed.events.length, 2);
   for (const e of parsed.events) {
-    assert.deepEqual(Object.keys(e), ["schemaVersion", "app", "ts", "event", "payload"]);
+    assert.deepEqual(Object.keys(e), ["schemaVersion", "app", "app_version", "ts", "event", "payload"]);
     assert.equal(e.schemaVersion, 1);
     assert.equal(e.app, "barcount");
+    assert.equal(e.app_version, APP_VERSION);
     assert.match(e.ts, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
     assert.ok(EVENTS.includes(e.event));
   }
@@ -691,13 +694,15 @@ test("i18n: every message exists in both languages and matches usage", async () 
   for (const k of keys) {
     assert.ok(k in ko && k in en, `missing translation: ${k}`);
     assert.equal(typeof ko[k], typeof en[k], `argument mismatch: ${k}`);
-    const text = typeof en[k] === "function" ? en[k]({ unit: "phrase", name: "B", n: 2, seconds: 1 }) : en[k];
+    const text = typeof en[k] === "function" ? en[k]({ unit: "phrase", name: "B", n: 2, seconds: 1, version: APP_VERSION }) : en[k];
     assert.equal(/[가-힣]/.test(String(text)), false, `Korean text in English message ${k}: ${text}`);
   }
   assert.equal(en["cue.left"]({ n: 1 }), "1 bar left");
   assert.equal(en["cue.left"]({ n: 2 }), "2 bars left");
   assert.equal(en["settings.telemetryCount"]({ n: 1 }), "1 event stored");
   assert.equal(en["settings.telemetryCount"]({ n: 3 }), "3 events stored");
+  assert.equal(en["settings.version"]({ version: APP_VERSION }), `Version ${APP_VERSION}`);
+  assert.equal(ko["settings.version"]({ version: APP_VERSION }), `버전 ${APP_VERSION}`);
 
   const page = await readFile(join(here, "../index.html"), "utf8");
   const script = await readFile(join(here, "../src/ui/main.js"), "utf8");
@@ -721,6 +726,15 @@ test("Settings markup: the dialog has the opt-in toggle, download and clear cont
   // The toggle is not checked in the markup: off by default before any script runs.
   // 마크업에 체크 표시가 없다: 스크립트가 돌기 전 기본은 꺼짐.
   assert.equal(/id="telemetryEnabled"[^>]*checked/.test(page), false);
+  // The version line sits at the bottom of the Settings dialog, after the tuning log section.
+  // 버전 줄은 설정 다이얼로그 맨 아래, 조정 기록 영역 뒤에 둔다.
+  assert.ok(page.indexOf('id="appVersion"') > page.indexOf('id="telemetryClear"'));
+});
+
+test("Version: package.json version matches APP_VERSION and uses 000.MMM.PPP", async () => {
+  const pkg = JSON.parse(await readFile(join(here, "../package.json"), "utf8"));
+  assert.match(pkg.version, /^\d{3}\.\d{3}\.\d{3}$/);
+  assert.equal(pkg.version, APP_VERSION, "package.json and src/version.js must agree");
 });
 
 test("Tap compensation finds the intended beat across tempos and output delays", () => {

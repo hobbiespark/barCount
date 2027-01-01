@@ -7,6 +7,7 @@ import { SAMPLE_RATE } from "../engine/spectrogram.js";
 import { Microphone, listDevices, looksBluetooth, unsupportedReason } from "../io/microphone.js";
 import { clockError, correctionDelta } from "../telemetry/labels.js";
 import { TelemetryLog } from "../telemetry/logger.js";
+import { APP_VERSION } from "../version.js";
 import { LOCALES, LOCALE_NAMES, initLocale, setLocale, t, translatePage } from "./i18n/index.js";
 
 const $ = (id) => document.getElementById(id);
@@ -816,6 +817,7 @@ document.addEventListener("visibilitychange", keepAwake);
 
 function renderLanguage() {
   translatePage();
+  setText("appVersion", t("settings.version", { version: APP_VERSION }));
   renderTapFeedback();
   const selected = $("form").value || "phrase8";
   $("form").replaceChildren(...["auto", ...Object.keys(FORMS)].map((key) => new Option(t(`form.${key}`), key)));
