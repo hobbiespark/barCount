@@ -71,6 +71,7 @@ export default {
   "form.searchUseSong": ({ name }) => `${name} 사용`,
   "form.phrase8": "8마디 프레이즈",
   "form.aaba": "32마디 AABA",
+  "form.learned": ({ pattern, bars }) => `${bars}마디 반복 구조 ${pattern}`,
   "form.blues12": "12마디 블루스, 부기우기",
   "form.phrase4": "4마디 프레이즈",
   "form.phrase12": "12마디 프레이즈",
