@@ -67,13 +67,27 @@ export function labelSection(features, context = {}) {
   const short = bars <= 4 ? 1 : bars <= 8 ? 0.6 : 0.2;
   const long = bars >= 8 ? 1 : bars >= 6 ? 0.6 : 0.25;
 
+  // Intro is optional and short. Pop intros run 0-4 bars on singles and
+  // 2-8 generally; jazz small-group intros are 4-8 bars (last bars of the
+  // form, a vamp), big-band arrangements may reach 8-16, and plenty of
+  // performances have no intro at all (count-in, bell note, straight into
+  // the head or verse). Listening may also start mid-song, so the first
+  // heard section is not necessarily the song's first. Intro plausibility
+  // therefore expires with bars heard in the section: strong up to 4,
+  // possible to 8, exceptional to 16, impossible beyond.
+  // 인트로는 선택 사항이고 짧다. 팝은 싱글 0~4마디, 보통 2~8마디,
+  // 재즈 소편성은 4~8마디(폼의 마지막 마디나 뱀프), 빅밴드 편곡은
+  // 8~16마디까지 갈 수 있으며, 카운트인·벨 노트·헤드 직행처럼 인트로가
+  // 아예 없는 연주도 흔하다. 듣기 시작이 곡 중간일 수도 있어 처음 들은
+  // 섹션이 곡의 첫 섹션이라는 보장도 없다. 그래서 인트로 가능성은 들은
+  // 마디 수와 함께 만료된다: 4마디까지 강하고, 8마디까지 가능,
+  // 16마디까지 예외적, 그 이상은 불가능하다.
+  const introWindow = bars <= 4 ? 2.2 : bars <= 8 ? 1.1 : bars <= 16 ? -1.6 : -6;
   const scores = {
-    // Song start, restrained arrangement, usually short.
-    // 곡 시작, 절제된 편곡, 보통 짧다.
-    intro: (sectionIndex === 0 ? 2.2 : -2) + short + (1 - energy) * 1.2 - repeat,
+    intro: (sectionIndex === 0 ? introWindow : -6) + short + (1 - energy) * 1.2 - repeat,
     // Narrative section: moderate energy, repeats with variation.
     // 서사 구간: 중간 에너지, 변주하며 반복.
-    verse: (sectionIndex > 0 ? 0.7 : -0.5) + long + (1 - Math.abs(energy - 0.45)) * 1.1
+    verse: (sectionIndex > 0 ? 0.7 : 0.2) + long + (1 - Math.abs(energy - 0.45)) * 1.1
       + repeat * 0.8 + (previousLabel === "intro" ? 0.8 : 0),
     // Short build before the chorus: rising energy is the tell.
     // 코러스 앞의 짧은 고조: 에너지 상승이 신호다.
@@ -82,7 +96,7 @@ export function labelSection(features, context = {}) {
     // The hook: strongest repeat at the highest energy.
     // 훅: 가장 높은 에너지에서 가장 강하게 반복.
     chorus: repeat * 2.0 + energy * 1.6 + long * 0.7
-      + (previousLabel === "prechorus" ? 0.8 : 0) - (sectionIndex === 0 ? 1.2 : 0),
+      + (previousLabel === "prechorus" ? 0.8 : 0) - (sectionIndex === 0 ? 0.3 : 0),
     // One-off contrast after a chorus exists.
     // 코러스가 나온 뒤 한 번만 등장하는 대비 구간.
     bridge: (seenChorus ? 1.0 : -1.2) + (1 - repeat) * 1.3 + short * 0.5

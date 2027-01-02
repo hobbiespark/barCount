@@ -82,4 +82,26 @@ test("estimator labels sections across confirmed boundaries", () => {
   assert.ok(result.sectionLabel.barsInSection >= 1);
 });
 
+
+
+test("intro expires as bars heard pass 8 and is impossible past 16", () => {
+  const quiet = { brightness: 0.1, accent: 0.15 };
+  const at4 = labelSection(features({ bars: 4, ...quiet }), { sectionIndex: 0, repeat: 0 });
+  assert.equal(at4.label, "intro");
+  const at12 = labelSection(features({ bars: 12, ...quiet }), { sectionIndex: 0, repeat: 0 });
+  assert.notEqual(at12.label, "intro", JSON.stringify(at12.probabilities));
+  const at20 = labelSection(features({ bars: 20, ...quiet }), { sectionIndex: 0, repeat: 0 });
+  assert.ok(at20.probabilities.intro < 0.01, JSON.stringify(at20.probabilities));
+  assert.notEqual(at20.label, "intro");
+});
+
+test("joining mid-song: first heard section can be verse or chorus, not intro", () => {
+  const loud = labelSection(features({ bars: 8, brightness: 0.45, accent: 0.5 }),
+    { sectionIndex: 0, repeat: 0 });
+  assert.notEqual(loud.label, "intro", JSON.stringify(loud.probabilities));
+  const longQuiet = labelSection(features({ bars: 16, brightness: 0.15 }),
+    { sectionIndex: 0, repeat: 0 });
+  assert.equal(longQuiet.label, "verse", JSON.stringify(longQuiet.probabilities));
+});
+
 console.log(`\n${passed} section label tests passed`);
