@@ -434,6 +434,15 @@ export class PhraseEstimator {
     return best;
   }
 
+  /**
+   * Current section label from the bars collected since the last boundary.
+   * sectionIndex is the number of completed sections in this listening session,
+   * not the song's bar number: listening can start mid-song, so section-label
+   * treats a first section as only weak evidence for intro (see section-label.js).
+   * 마지막 경계 뒤 모은 마디로 현재 섹션 라벨을 낸다. sectionIndex는 이 듣기
+   * 세션에서 완료한 구간 수이지 곡의 마디 번호가 아니다. 듣기는 곡 중간에서
+   * 시작될 수 있으므로 첫 구간은 인트로의 약한 근거로만 쓰인다.
+   */
   currentSectionLabel() {
     if (!this.sectionBars.length) return null;
     const result = labelSection(sectionFeatures(this.sectionBars), {
