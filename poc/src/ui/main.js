@@ -414,12 +414,15 @@ function applyAutoForm() {
   if (key === "learned") learnedForm = phraseResult.form;
   const selected = key === "learned" ? learnedForm : FORMS[key];
   if (!selected || form === selected) return;
+  const previous = activeForm;
   activeForm = key;
   form = selected;
   clock.clearForm();
   buildMap();
-  telemetry.record("barcount.form.autoApplied", {
-    form: key, atBar: phraseResult.atBar, boundary: phraseResult.boundary,
+  // Event name follows the strategy telemetry table (barcount.form.auto_switch).
+  // 이벤트 이름은 전략 텔레메트리 표(barcount.form.auto_switch)를 따른다.
+  telemetry.record("barcount.form.auto_switch", {
+    form: key, from: previous, atBar: phraseResult.atBar, boundary: phraseResult.boundary,
     confidence: round(phraseResult.confidence),
   });
   renderState();
