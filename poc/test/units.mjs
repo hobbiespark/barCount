@@ -19,7 +19,7 @@ import {
   AGREE_TO_CHANGE_OCTAVE_FAST,
 } from "../src/engine/clock.js";
 import { Tracker, DEFAULTS } from "../src/engine/tracker.js";
-import { danceCount, locate } from "../src/engine/form.js";
+import { AUTO_FORM, DEFAULT_FORM_CHOICE, FORMS, danceCount, locate, pickFormChoice } from "../src/engine/form.js";
 import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS } from "../src/engine/phase-compensator.js";
 import { FPS, HOP, MelBank, RollingSpectrogram, SAMPLE_RATE, N_MELS } from "../src/engine/spectrogram.js";
 import { FormBarFeatures, FormFrameFeatures } from "../src/engine/form-features.js";
@@ -957,6 +957,30 @@ test("Dance beats continue from 1 through 8 across two bars and wrap with the ne
   assert.deepEqual([0, 1, 2].flatMap(bar => [1, 2, 3, 4].map(beat => danceCount({ bar, beat }))),
     [1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4]);
   assert.equal(danceCount({ bar: -1, beat: 4 }), 8);
+});
+
+test("Song form starts on automatic detection and keeps a valid manual choice", async () => {
+  assert.equal(AUTO_FORM, "auto");
+  assert.equal(DEFAULT_FORM_CHOICE, "auto");
+  // A fresh visit (empty menu) or an unknown value lands on automatic detection.
+  // 처음 연 화면(빈 메뉴)이나 알 수 없는 값은 자동 감지로 간다.
+  assert.equal(pickFormChoice(undefined), "auto");
+  assert.equal(pickFormChoice(""), "auto");
+  assert.equal(pickFormChoice(null), "auto");
+  assert.equal(pickFormChoice("bogus"), "auto");
+  assert.equal(pickFormChoice("learned"), "auto");
+  // Explicit choices, including the old 8-bar phrase, stay as chosen.
+  // 직접 고른 값은 기존 8마디 프레이즈까지 그대로 유지한다.
+  assert.equal(pickFormChoice("auto"), "auto");
+  assert.ok(Object.keys(FORMS).every((key) => pickFormChoice(key) === key));
+  assert.equal(pickFormChoice("learned", { learned: true }), "learned");
+  assert.equal(pickFormChoice("learned", { learned: false }), "auto");
+  // The page must not preselect 8-bar phrase any more, and must keep the menu value on a language change.
+  // 화면이 더 이상 8마디 프레이즈를 미리 고르지 않고, 언어를 바꿔도 메뉴 값을 유지하는지 본다.
+  const script = await readFile(join(here, "../src/ui/main.js"), "utf8");
+  assert.equal(/\|\|\s*"phrase8"/.test(script), false, "no hard-coded phrase8 default");
+  assert.match(script, /pickFormChoice\(\$\("form"\)\.value/);
+  assert.match(script, /\$\("form"\)\.value = pickFormChoice\(selected/);
 });
 
 test("Synthetic audio produces AABA bridge and blues turnaround candidates", async () => {
