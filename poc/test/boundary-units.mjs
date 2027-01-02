@@ -119,13 +119,16 @@ test("estimator results carry boundary accumulation, including manual hold", () 
 
 
 test("auto-apply only at a boundary, never mid-cycle or while held", () => {
-  const base = { status: "proposal", held: false, atBar: 40, boundary: 32 };
+  const base = { status: "proposal", held: false, atBar: 40, boundary: 32, confidence: 0.9 };
   assert.equal(shouldAutoApply(base), false);
   assert.equal(shouldAutoApply({ ...base, atBar: 32 }), true);
   assert.equal(shouldAutoApply({ ...base, sectionBoundary: { confirmed: true } }), true);
   assert.equal(shouldAutoApply({ ...base, atBar: 32, held: true }), false);
   assert.equal(shouldAutoApply({ ...base, atBar: 32, status: "weak" }), false);
   assert.equal(shouldAutoApply(), false);
+  // v2 gate: below 0.80 confidence never auto-applies, even on a boundary.
+  assert.equal(shouldAutoApply({ ...base, atBar: 32, confidence: 0.79 }), false);
+  assert.equal(shouldAutoApply({ ...base, atBar: 32, confidence: 0.8 }), true);
 });
 
 console.log(`\n${passed} boundary tests passed`);

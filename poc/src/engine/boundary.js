@@ -152,8 +152,15 @@ export class BoundaryTracker {
  * 이 마디에서 시작할 때다. 코러스 중간 제안은 기다리고, 흔들려 유지 중인
  * 제안은 적용하지 않는다.
  */
-export function shouldAutoApply({ status, held, atBar, boundary, sectionBoundary } = {}) {
+// v2 strategy gate: no automatic switch below this confidence, however
+// clean the boundary looks. Weaker proposals stay visible as suggestions.
+// v2 전략 게이트: 경계가 아무리 깨끗해도 이 신뢰도 아래에서는 자동
+// 전환하지 않는다. 약한 제안은 제안으로만 보인다.
+export const AUTO_APPLY_MIN_CONFIDENCE = 0.8;
+
+export function shouldAutoApply({ status, held, atBar, boundary, sectionBoundary, confidence } = {}) {
   if (status !== "proposal" || held) return false;
+  if (!(confidence >= AUTO_APPLY_MIN_CONFIDENCE)) return false;
   if (sectionBoundary?.confirmed) return true;
   return Number.isInteger(atBar) && atBar === boundary;
 }

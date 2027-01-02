@@ -248,3 +248,7 @@ P1은 구조 감지와 독립적으로 끝낼 수 있고, P2·P3는 제안 우�
 3. **Supported form priority**: `AABA` → `12-bar Blues` → `ABAC`. Recommendation: the same order — AABA already has `FORMS.aaba` and the A1/A2/B/A3 map, `blues12` exists and is the second swing-dance repertoire, and ABAC needs extra templates and a brighter B/C split. / 지원 송폼 우선순위: `AABA` → `12-bar Blues` → `ABAC`. 같은 순서 권장 — AABA는 이미 `FORMS.aaba`와 구간 지도가 있고, `blues12`는 두 번째 레퍼토리이며, ABAC는 템플릿과 B/C 구분이 더 필요함.
 4. **Copy**: rename `action.formStart` to `새 프레이즈 시작` / "New phrase start" (chorus: `새 코러스 시작` / "New chorus start") while keeping `#formStart`. Recommendation: yes. / 문구: `새 프레이즈 시작`으로 바꾸고 `#formStart` 유지. 권장: 예.
 5. **Micro-adjust scope**: adjust only the current anchor, or also nudge the stored offset. Recommendation: adjust the current anchor immediately and update the learned offset with half weight so the next tap is closer. / 미세조정 범위: 현재 기준만 옮길지, 저장 오프셋도 고칠지. 현재 기준을 바로 옮기고 학습 오프셋을 절반 무게로 고쳐 다음 탭이 가까워지게 권장.
+
+---
+
+> This document is kept as written (2026-12-31). Its structure-detection part (§2 and P2/P3 in §5) is extended and superseded by [정밀 음악구조 자동 감지 전략 v2](music-structure-auto-detection-strategy-v2-2027-01-02.md) (2027-01-02), where the default form choice also becomes automatic detection. / 이 문서는 2026-12-31 내용을 보존한다. 구조 감지 부분(§2, §5의 P2/P3)은 [정밀 음악구조 자동 감지 전략 v2](music-structure-auto-detection-strategy-v2-2027-01-02.md)에서 더 정밀한 이론·문헌·오픈소스 근거로 확장·대체되었고, 기본 구조 선택값도 자동 감지로 바뀌었다.
