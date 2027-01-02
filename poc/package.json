@@ -1,6 +1,6 @@
 {
   "name": "barcount-poc",
-  "version": "000.003.000",
+  "version": "000.003.001",
   "private": true,
   "type": "module",
   "description": "barCount POC page and engine. The page runs in a browser; this file lets Node run the engine unit tests.",

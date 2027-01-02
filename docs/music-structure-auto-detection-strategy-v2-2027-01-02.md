@@ -351,6 +351,24 @@ P4는 모델·외부 의존성 없이 끝나고, P5는 제안 우선 원칙을 �
 - BeatNet — https://github.com/mjhydri/BeatNet (CC BY 4.0) · essentia.js — https://github.com/MTG/essentia.js (AGPL-3.0) · Meyda — https://github.com/meyda/meyda (MIT) · web-audio-beat-detector — https://github.com/chrisguttandin/web-audio-beat-detector (MIT) · ONNX Runtime Web — https://github.com/microsoft/onnxruntime (MIT, npm 1.31.1)
 - SALAMI — https://github.com/DDMAL/salami-data-public (CC0) · Harmonix Set — https://github.com/urinieto/harmonixset (주석 CC BY 4.0) · Isophonics — https://isophonics.net/content/reference-annotations.html · RWC 2.0 주석 — https://github.com/rwc-music/rwc-annotations (CC BY-NC 4.0) · Weimar Jazz Database — https://jazzomat.hfm-weimar.de/download/download.html (ODbL) · iReal Pro 약관 — https://store.irealpro.com/terms (독점)
 
+**인트로·무인트로·중간 진입 (2027-01-02 개정에서 추가, 모든 URL HTTP 확인)**
+- [T8] Evan Rogers, *Big Band Arranging 19: Form & Structure* (인트로 8–16마디, 마지막 4–8마디·뱀프·솔로 인트로, "No intro") — https://www.evanrogersmusic.com/blog-contents/big-band-arranging/form-and-structure
+- [T9] W. Scott Jazz, *Intro — Deep-Dive for Vocalists* (4·8·16마디 단위로 세는 관례, 16마디 인트로 예시) — https://www.wscottjazz.com/education/deep-dive-for-vocalists/intro/
+- [T10] Piano and Voice with Brenda, *Vocal Jazz Introductions* (4·8·16마디, 15–30초, 발라드 4마디·스윙 8~16마디, 마지막 4/8마디·루바토 버스) — https://pianoandvoicewithbrenda.com/vocal-jazz-introductions/
+- [T11] M. P. Mossman, *Arranging for Big Band 1-2-3* (Hal Leonard 발췌, 4마디 진행·뱀프, "Sometimes, just starting with the theme works just fine") — https://www.wcupa.edu/music/documents/jazzMaterials/mossman/Arranging%20for%20Big%20Band%20123.pdf
+- [T12] Danny Fratina, *Anatomy of an Arrangement: Bill Holman's "Kissin' Bug"* (스윙 시대 Count Basie "Swingin' the Blues" 무인트로, Artie Shaw "Man From Mars" 4마디 인트로) — https://www.dannyfratina.com/articles/anatomy-of-an-arrangement-bill-holmans-kissin-bug/
+- [T13] D. M. Spragg, *SY Oliver Arrangements* ("Swing High" 4마디 인트로, AABA 32마디) — https://www.colorado.edu/amrc/dorseyoliverarrangements
+- [T14] L. A. Miller, *The Popular American Ballad from 1920–1950* (인트로 2~16마디) — https://hdl.handle.net/2022/21085
+- [P12] D. T. Tough, *An Analysis of Common Songwriting and Production Practices in 2014-2015 Billboard Hot 100 Songs*, MEIEA Journal 17(1), 2017 — https://doi.org/10.25101/17.4 (PDF: https://meiea.wildapricot.org/resources/Journal/Vol.17/MEIEA_Journal_2017_Tough.pdf)
+- [P13] D. T. Tough, *Teaching Modern Production and Songwriting Techniques: What Makes a Hit Song?*, MEIEA 2013 — https://doi.org/10.25101/13.6
+- [P14] D. Mignogna, *Canzoni a Sanremo, dal CD allo streaming: analisi delle durate e delle introduzioni*, 2025 — https://doi.org/10.60923/issn.2280-9481/22117
+- [N1] Ohio State News, *Has music streaming killed the instrumental intro?* (2017-04-04) — https://news.osu.edu/has-music-streaming-killed-the-instrumental-intro
+- [N2] H. Léveillé Gauvin, *On popular music and media…* (Ohio State 박사논문, 2018; 인트로 23초→5초, −78% 재인용) — https://rave.ohiolink.edu/etdc/view?acc_num=osu1523284232353463
+- [N3] Joe Bennett, *Songs with no intros – and Oasis* (2024-09-02; 비틀즈 188곡 중 25곡=13% 무인트로) — https://joebennett.net/2024/09/02/no-intros/
+- [D7] **JSIR (Jazz Standards for Information Retrieval)** — Lee & Jeong, arXiv:2610.15356, 2026 (https://arxiv.org/abs/2610.15356); 저장소 https://github.com/MALerLab/JSIR (주석 CC BY-SA 4.0; 267녹음·44스탠더드). README 통계표와 공개 주석 파일 직접 집계
+- [D8] **JSD (Jazz Structure Dataset)** — Balke, Reck, Weiß, Abeßer, Müller, *JSD: A Dataset for Structure Analysis in Jazz Music*, TISMIR 2022 — https://transactions.ismir.net/articles/10.5334/tismir.131 (340녹음, 67.35% 인트로·23.53% 아웃트로, 인트로 229개 59.76분)
+- 참고: [P15] H. Léveillé Gauvin, *Drawing listener attention in popular music: Testing five musical features arising from the theory of attention economy*, Musicae Scientiae 2017 원 논문 DOI — https://doi.org/10.1177/1029864917698010 (Crossref 메타데이터 확인; 출판사 페이지는 자동 요청을 403으로 막아 OSU 보도자료 [N1]과 박사논문 [N2]로 수치를 확인했다)
+
 ---
 
 ## 10. 남은 결정 사항 / Open decisions
@@ -367,4 +385,102 @@ P4는 모델·외부 의존성 없이 끝나고, P5는 제안 우선 원칙을 �
 
 ---
 
-*작성: Pickle (에밀리) · 2027-01-02 KST. 판단 근거와 출처는 위 표와 §9에 적었다. 이 문서는 공개 저장소용이며 비공개 전략·가격·개인정보를 담지 않는다. 후속 작업자는 §9의 URL에서 원문을 다시 확인하고, 확인되지 않은 수치는 추정으로 표시하기 바란다.*
+## 11. 인트로 추정·무인트로·중간 진입 이론 및 통계 근거 (2027-01-02 개정) / Intro, no-intro and mid-song entry
+
+사용자 지시(#18257): *"인트로 추정이 너무김 노래 시작 또는 중간에 듣기를 실행 했다면 들은 구간이 4,8,16마디 넘어가면 인트로 일리가 없음. 또, 이론상 인트로가 없을수도 있지 않나요? … 실제 음악, 재즈, 스윙 이론은 검색 해서 종합 분석 후 전략 적용을 원해요"*
+
+이 절은 v000.003.000(`abc348f`)까지의 인트로 과대 추정 원인을 코드에서 확인하고, 재즈·스윙 교재와 팝·재즈 공개 주석을 바탕으로 길이 분포·무인트로 비율·중간 진입 사전확률을 정리한 뒤, 그 근거로 `poc/src/engine/section-label.js`의 인트로 점수를 다시 세운 기록이다. 기존 §1–§10은 그대로 둔다.
+
+### 11.1 기존 코드의 과대 추정 원인 (기준 `main` `abc348f`, v000.003.000)
+
+| # | 원인 | 위치·수식 |
+| --- | --- | --- |
+| (a) | **처음 들은 구간을 곡의 1마디로 취급** | `poc/src/engine/form-estimator.js` `currentSectionLabel()`이 `sectionIndex: this.completedSections.length`를 넘김 — 듣기 세션에서 완료된 구간이 없으면 언제나 0. `poc/src/engine/section-label.js:73` `intro: (sectionIndex === 0 ? 2.2 : -2) + …` — 곡 오프셋(재생이 0:00에서 시작했는지)을 아는 신호가 없는데 `sectionIndex === 0`에 로그점수 +2.2를 줌. `boundary.js`의 `add()`도 첫 마디를 그리드 기준점으로만 앵커함 |
+| (b) | **인트로 확률의 상한·감쇠 없음** | `section-label.js:67` `short = bars <= 4 ? 1 : bars <= 8 ? 0.6 : 0.2` — 8마디를 넘어도 +0.2가 영구히 남음. 인트로 점수에 마디 수 감쇠·후보 제외가 없음. `bars`가 24·32가 되어도 점수는 2.2+0.2+(1−energy)×1.2−repeat 그대로 |
+| (c) | **첫 구간이 경계 확정 전까지 무한히 자람** | `form-estimator.js` `add()`가 `this.sectionBars.push(bar)`로 계속 누적. 경계 확정은 `boundary.js:115-120` `barsSince >= minSectionBars(4) && probability >= confirmThreshold(0.72)`. 조용한 첫 구간의 전환 증거 `transitionEvidence`는 ≈0.056(0.12×novelty+0.25×accent), `clamp01(evidence×1.5)=0.084`; 누적식 `p = 1 − (1 − p×0.85)(1 − shaped)`의 고정점은 약 0.38 < 0.72 → 경계가 확정되지 않아 `sectionBars`가 24·32마디로 자라고, 마디마다 다시 계산되는 `currentSectionLabel()`이 계속 `intro`를 반환 |
+| (d) | **무(無)인트로 케이스를 표현할 수 없음** | 6개 라벨 중 `intro`가 항상 후보이고 `sectionIndex === 0`이면 +2.2. 첫 구간은 완료 구간이 없어 `sectionRepeat()`이 0 → `−repeat` 감점도 작동하지 않음. 그래서 고에너지로 시작해도 인트로가 최상위가 됨 |
+| (e) | **음향 특징이 인트로 판별에 거의 안 쓰임** | `sectionFeatures()`는 brightness(고역 비중)·midShare(중역 비중)·accent·rise만 계산. `midShare`(리드/보컬 존재 대리값)는 verse·chorus에만 `+0.4`로 쓰이고 intro에는 감점이 없음. 온셋·보컬 대역·화성 반복 특징 없음 |
+
+같은 합성 마디를 `PhraseEstimator`에 흘려 옛 코드(`main`)와 이 PR을 비교하면:
+
+| 입력(합성) | v000.003.000 (`abc348f`) | v000.003.001 (이 PR) |
+| --- | --- | --- |
+| 24마디 내내 조용한 첫 구간 | 1~24마디 **모두 intro**(확률 0.89→0.76) | 1~8마디 intro(0.69→0.54), 9마디부터 null(0.31→0.40) |
+| 16마디 시끄러운 무인트로 오프닝(8마디 순환 화성) | 1~16마디 **모두 intro**(0.74→0.54) | 1~4마디 null, 5마디부터 chorus(0.44→0.64), intro 확률은 1~4마디 0.27·8마디 0.16 |
+| 12마디 시끄러운 중간 진입(4마디 순환) | 1~12마디 **모두 intro**(0.74→0.54) | 1~4마디 null, 5마디부터 chorus(0.44→0.62), intro 없음 |
+
+### 11.2 재즈·스윙 이론: 인트로 길이와 무인트로
+
+| 문헌·교재 | 인트로 길이·형식에 대한 내용 | 출처 |
+| --- | --- | --- |
+| Evan Rogers, *Big Band Arranging 19* | 인트로는 보통 **8–16마디**. 방식: 곡 끝 4–8마디 인용, 그루브·뱀프, 솔로 악기(드럼·피아노), 무관 소재, 코랄. "**No intro** — 바로 A 섹션으로 시작하는 것도 강한 A 섹션이면 효과적인 선택" | [T8] |
+| Armon.ai, *Head–solos–head* | 스몰 그룹 재즈 인트로 **4–8마디**(솔로 피아노, 드럼, ii–V 뱀프, 폼의 마지막 마디, 쓰인 인트로) | [T5] |
+| W. Scott Jazz, *Intro* | "인트로는 **4·8·16마디** 단위로 세는 것이 관례. 빠른 곡일수록 헤드 앞에 더 많은 마디가 올 수 있다". 실제 라이브 예: 16마디 인트로 + 32마디 헤드 | [T9] |
+| Piano and Voice with Brenda | 카운트오프 뒤 **4·8·16마디**. 보통 15–30초가 적당. "아주 느린 발라드는 4마디면 충분하지만, 빠른 스윙은 8~16마디가 필요할 수 있다". 마지막 4/8마디 인트로, 루바토 버스(rubato verse) | [T10] |
+| M. P. Mossman, *Arranging for Big Band 1-2-3* | 빠른 인트로: 뱀프, 마지막 몇 마디 오케스트레이션, 4마디 진행(I–vi–ii–V). "Sometimes, just starting with the theme works just fine" | [T11] |
+| Danny Fratina, 스윙 시대 형식 | Count Basie "Swingin' the Blues": **인트로 없이** 1코러스 헤드로 시작. Artie Shaw "Man From Mars": 4마디 인트로 | [T12] |
+| D. M. Spragg, *SY Oliver Arrangements* | "Swing High"(1940): **4마디 인트로** + AABA 32마디 | [T13] |
+| L. A. Miller, *Popular American Ballad 1920–1950* | 1920–50년대 발라드 인트로는 대개 **2~16마디** | [T14] |
+| Harmonix Set 논문 | 전체 세그먼트의 81.1%가 다운비트에서 시작, 10%는 4박 위치에서 시작(1박 카운트인, 예: Hey Jude) | [D2] |
+
+**종합**: 재즈·스윙 인트로의 정석은 4 또는 8마디, 빠른 곡·빅밴드는 16마디까지이며 2마디·카운트인·픽업도 있다. "무인트로로 바로 헤드"도 교재와 스윙 시대 실연주에 분명히 존재한다. 따라서 인트로 길이에는 상한이 있고, 인트로가 없는 곡도 정상적인 경우다.
+
+### 11.3 실증 통계: 공개 주석 직접 집계와 문헌
+
+공개 주석 데이터(Harmonix Set [D2], JSIR [D7])는 저장소에 재배포하지 않고, 각 저장소의 `segments/`·`structure/`·`beats/` 파일을 이 PR 작성 시점에 내려받아 집계했다(마디 수는 다운비트 사이 간격으로 계산; JSIR 평균 8.2마디는 데이터셋 README의 "mean bars 8.2"와 일치).
+
+**(1) 재즈·스윙**
+
+| 데이터 | 규모 | 인트로로 시작 | 무인트로 | 인트로 길이 분포(마디) | 길이(초) | 전체에서 인트로 비중 |
+| --- | --- | --- | --- | --- | --- | --- |
+| **JSIR** [D7] (재즈 스탠더드 녹음, CC BY-SA 4.0) | 267녹음·44스탠더드 | 184곡(68.9%) — 첫 섹션이 `intro` | 83곡(31.1%): `head` 74, `solo` 3 | 중앙값 6, 평균 8.2. <1마디(픽업·카운트인) 18.5%, 1–2 4.9%, 3–4 23.4%, 5–8 31.0%, 9–12 4.3%, 13–16 7.1%, 17–24 6.5%, 25–32 1.1%, >32 3.3%. **≤4마디 46.7% · ≤8마디 77.7% · ≤16마디 89.1% · >16마디 10.9%** | 평균 20.4, 중앙값 13.2 | 4.2%(README), 인트로 184개·1시간 02분 |
+| **JSD** (Balke et al. 2022, TISMIR) [D8] | 340녹음 | 67.35%에 인트로(229개, 총 59.76분 → 개당 평균 약 15.7초) | 32.65%(아웃트로는 23.53%) | — | — | — |
+
+**(2) 팝·대중음악**
+
+| 데이터 | 규모 | 인트로로 시작 | 무인트로 | 인트로 길이 | 비고 |
+| --- | --- | --- | --- | --- | --- |
+| **Harmonix Set** [D2] (서양 대중음악, CC BY 4.0) | 912트랙 | 781곡(85.6%) | 131곡(14.4%): `verse` 58, `chorus` 56, 기타 17 | 중앙값 6마디, 평균 7.7. 3–4 33.9%, 5–8 35.6%, 9–12 11.9%, 13–16 6.0%, >16 5.1%; **≤4 41.4% · ≤8 77.0% · ≤16 94.9%**. 평균 15.8초, 중앙값 13.3초 | **인트로는 전체 트랙 시간의 6.1%**(12,334초/202,147초) |
+| **Tough 2017** [P12], Billboard Hot 100 2014–2015 | 958곡 | 평균 12.29초·중앙값 12초, 43%가 0–10초 | 13.2% 무인트로; 약 13%가 코러스/훅으로 바로 시작(무인트로); 21%가 코러스로 시작 | — | "한 곡 전체(보컬 포함) 또는 보컬 아카펠라로 시작" |
+| **Tough 2013** [P13], Hot 100 2011–2012 | 136곡 | 평균 11초, 56%가 0–10초 | 19% 무인트로; 24%가 코러스/훅으로 시작 | — | — |
+| **Léveillé Gauvin 2017** [P15][N1][N2], US 톱10 1986–2015 | 303곡 | 보컬 진입 전 인트로 평균 23초(1980년대 중반) → 5초(2010년대 중반), **−78%** | — | — | 제목이 나오기 전 시간도 18% 짧아짐 |
+| **Mignogna 2025** [P14], Sanremo 1983–2025 | 934곡 | 1992–2004 평균 약 15초 → 최근 5년 약 8초(약 −50%) | 연도별 무인트로 비율 집계(본문) | — | — |
+| **Joe Bennett 2024** [N3] | 비틀즈 188곡 | — | 25곡(13%) 무인트로 | — | — |
+
+**종합**
+
+1. **길이**: 재즈·팝 모두 인트로 중앙값은 6마디, 8마디 이하가 약 77%다. 9–16마디는 재즈 11.4%·팝 17.9%, 16마디 초과는 재즈 10.9%(주로 자유·루바토 인트로)·팝 5.1%뿐이다. → 4·8마디까지는 인트로다운 길이, 9–16마디는 약화, 17마디 이상은 강한 근거 없이는 인트로로 보지 않는다.
+2. **무인트로**: 재즈 녹음의 약 31–33%(JSIR 31.1%, JSD 32.65%), 팝 트랙의 약 13–14%(Harmonix 14.4%, Tough 2017 13.2%; 2011–12년은 19%)가 인트로 없이 시작한다. 빌보드 Hot 100의 21%는 코러스로 바로 시작한다. → 인트로는 필수가 아니다.
+3. **중간 진입**: 곡 중간에서 듣기를 시작하면 첫 구간이 인트로일 사전확률은 인트로가 차지하는 시간 비중과 같다 — **Harmonix 6.1%, JSIR 4.2%**. 반대로 녹음이 0:00에서 시작하면 69–86%가 인트로로 시작한다. → "처음 들은 구간 = 인트로"는 시작 위치를 알 때만 성립한다.
+
+### 11.4 이 PR의 변경 (`poc/src/engine/section-label.js`, v000.003.001)
+
+1. **위치 사전확률 축소**: `intro`의 `(sectionIndex === 0 ? 2.2 : -2)`를 `INTRO_START_PRIOR_UNKNOWN = 1.75`(첫 구간·시작 위치 미상) / `INTRO_START_PRIOR_KNOWN = 2.2`(`context.songStartKnown === true`일 때만) / `INTRO_LATER_PRIOR = -2.5`(이후 구간)로 분리. 근거 §11.3-3. 0이 아니라 1.75로 둔 것은 사용자가 곡을 처음부터 재생했을 가능성도 실재하기 때문이며, 조용함·리드 부재·길이 감쇠가 나머지를 가른다.
+2. **마디 수 감쇠(실측 분포)**: `INTRO_LENGTH_PENALTY` = ≤4마디 0, 5–8 0.35, 9–12 1.6, 13–16 2.3, 17–24 3.8, 25–32 5.5, **33마디 이상은 후보 제외**(`INFINITY`, `INTRO_MAX_BARS = 32`). `introLengthPenalty(bars)`로 노출. 근거 §11.3-1. 기존 `short`(+1/+0.6/+0.2)는 인트로 점수에서 제거하고 이 표로 대체했다.
+3. **인트로 음향·형식 단서**: `(1 − energy)² × 2.4`(낮은 에너지), `clamp01(rise × 3) × 0.4`(램프업), `− repeat`(앞 구간을 반복하면 인트로가 아님), `− midShare × 0.5`(중역 비중 = 리드·보컬 존재 대리값이 높으면 인트로 감점). 근거 §11.2·§11.3.
+4. **무인트로의 자연스러운 표현**: `chorus`의 첫 구간 감점 `−(sectionIndex === 0 ? 1.2 : 0)`을 제거. 빌보드 13.2% 무인트로·21% 코러스 시작, Harmonix 6.1% 코러스 시작·14.4% 무인트로 근거. 이제 에너지가 높고 리드가 있는 첫 구간은 코러스, 어중간하면 null이 된다.
+5. **중간 진입 안전장치**: 인트로 전용 확신 문턱 `INTRO_CONFIDENCE_THRESHOLD = 0.5`(다른 라벨은 0.42 유지). 인트로가 최상위라도 0.5 미만이면 `label = null` — 억지 인트로 대신 추상 라벨로 후퇴한다.
+6. **바꾸지 않은 것**: 벌스·프리코러스·브릿지·아웃트로의 점수식, `LABEL_CONFIDENCE_THRESHOLD = 0.42`, softmax 정규화와 반환 형식(`{ label, confidence, probabilities }`), `form-estimator.js` 호출 인터페이스.
+
+임계값 검증(합성 `sectionFeatures`, `labelSection` 직접 호출):
+
+| 상황 | 결과 | 인트로 확률 |
+| --- | --- | --- |
+| 조용한 4마디 첫 구간(brightness .10, accent .15) | `intro` | 0.71 |
+| 조용한 8마디 스윙 인트로(.12/.20, midShare .25) | `intro` | 0.51 |
+| 보통 4마디 첫 구간(.20/.25) | `intro` | 0.51 |
+| 어중간한 4마디 첫 구간(.20/.36, energy .50) | `null` | 최상위 0.473 < 0.5 |
+| 시끄러운 8마디 오프닝(.45/.45, midShare .5) | `chorus` | 0.15 |
+| 조용한 9–12마디 첫 구간 | `null` | 0.26 |
+| 조용한 16마디 첫 구간 | `null` | 0.15 |
+| 조용한 17–32마디 첫 구간 | `null`(최상위 verse) | 0.04 → 0.01 |
+| 조용한 33마디 첫 구간 | `null` | 0(후보 제외) |
+| `songStartKnown: true` 조용한 4마디 | `intro` | 0.79(미상 0.71보다 높음) |
+
+**한계**: `midShare`는 보컬/리드 검출기가 아닌 대리값(스템 없음)이고, 시작 위치 미상은 여전히 확률적으로만 다룬다. 실제 녹음의 인트로 음향 분포로 임계값을 재보정하려면 §7의 로컬 20곡 평가가 필요하다. 온셋 밀도·보컬 검출·화성 반복 특징은 P4 특징 확장에서 추가한다.
+
+**시험**(2027-01-02, Node 22): `node poc/test/section-label-units.mjs` **18개**(기존 8 + 신규 10), `node poc/test/boundary-units.mjs` **10개**, `node poc/test/units.mjs` **66개** 모두 통과. 신규 시험: 길이 감쇠·32마디 제외, 4·8마디 스윙 인트로, 무인트로 시끄러운 오프닝=chorus, 중간 진입 고에너지=chorus, 어중간한 첫 구간 null, 9마디 이상 인트로 탈락, `songStartKnown` 사전확률, 추정기에서 24마디 조용한 첫 구간이 8마디 뒤 인트로 해제, 시끄러운 무인트로 오프닝 16마디 chorus, 화성 변화 있는 중간 진입 12마디 인트로 없음. **버전**: `000.003.000` → `000.003.001`(패치, 기능 추가 없는 오추정 개선).
+
+---
+
+*작성: Pickle (에밀리) · 2027-01-02 KST. 판단 근거와 출처는 위 표와 §9, §11에 적었다. 이 문서는 공개 저장소용이며 비공개 전략·가격·개인정보를 담지 않는다. 후속 작업자는 §9의 URL에서 원문을 다시 확인하고, 확인되지 않은 수치는 추정으로 표시하기 바란다.*
