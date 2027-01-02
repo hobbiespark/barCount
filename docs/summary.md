@@ -150,7 +150,7 @@ src/io    spectrogram.js     model.js           estimate.js  clock.js    form.js
 
   **전환 예고**: 4, 8, 16마디 프레이즈, 12마디 블루스, 32마디 AABA를 고를 수 있습니다. 남은 마디를 보여 주고 2마디 전부터 강조합니다.
 
-  **반복 구조 후보**: 자동 찾기는 AABA·12마디 블루스와 함께 `ABC`, `ABAC`처럼 들리는 구간 조합도 제안합니다. 일반 후보는 12~48마디를 4마디 단위로 비교해 두 주기가 뚜렷할 때 표시합니다. 같은 구간이 이어지면 하나로 묶어 8·4·8·12마디처럼 서로 다른 길이도 표시할 수 있습니다. 시작 위치와 구간 이름은 추정 결과이며 사용자가 수락한 뒤 화면에 적용됩니다.
+  **반복 구조 후보**: 자동 찾기는 AABA·12마디 블루스와 함께 `ABC`, `ABAC`처럼 들리는 구간 조합도 제안합니다. 일반 후보는 12~48마디를 4마디 단위로 비교해 두 주기가 뚜렷할 때 표시합니다. 같은 구간이 이어지면 하나로 묶어 8·4·8·12마디처럼 서로 다른 길이도 표시할 수 있습니다. 시작 위치와 구간 이름은 추정 결과이며, 자동 구간 전환이 켜져 있으면(기본) 근거 0.80 이상 후보가 구간 경계에서 자동 적용되고, 끄면 수락 버튼을 누른 뒤 화면에 적용됩니다.
 
 - **Screen**: one large number, a map of the song form and the next change, in Korean and English. The benchmark and design choices are in [UI benchmark and what the POC page adopted](ui-ux-implementation.md).
 
@@ -160,13 +160,13 @@ src/io    spectrogram.js     model.js           estimate.js  clock.js    form.js
 
   **곡이 바뀔 때**: 템포가 달라지거나 조용해지면 앞 곡에 맞춘 첫 박과 코러스 위치를 버립니다.
 
-- **Auto find progress and Studio/Live mode**: the auto find line shows the bars collected toward the next milestone (16 for the minimum history, 32 for one AABA chorus), the bars left in a manual hold, or the closest below-threshold candidate marked "unconfirmed". Studio (default) keeps the original thresholds. Live raises the harmonic share of bar similarity to 0.95 and lowers energy/timbre to 0.05, relaxes the repeat, AABA and blues gates, holds the last stable suggestion for up to 8 bars through a shaky downbeat or tempo change, and shortens the manual correction hold to 16 bars. Neither mode changes the form without acceptance.
+- **Auto find progress and Studio/Live mode**: the auto find line shows the bars collected toward the next milestone (16 for the minimum history, 32 for one AABA chorus), the bars left in a manual hold, or the closest below-threshold candidate marked "unconfirmed". Studio (default) keeps the original thresholds. Live raises the harmonic share of bar similarity to 0.95 and lowers energy/timbre to 0.05, relaxes the repeat, AABA and blues gates, holds the last stable suggestion for up to 8 bars through a shaky downbeat or tempo change, and shortens the manual correction hold to 16 bars. With **Settings > Automatic form switch** on (default), a candidate with confidence 0.80 or higher applies by itself at a section boundary; with it off, the candidate waits for the accept button. Picking a form in the menu at any time restores and fixes it at once and stops auto finding.
 
-  **자동 찾기 진행률과 음원/라이브 모드**: 자동 찾기 줄에 다음 기준까지 모은 마디(최소 이력 16, AABA 한 코러스 32), 수동 보류의 남은 마디, 문턱에 못 미친 가장 가까운 후보를 "후보 미확정"으로 보여 줍니다. 음원(기본)은 기존 문턱을 유지합니다. 라이브는 마디 유사도의 화성 비중을 0.95로 높이고 에너지·음색 비중을 0.05로 낮추며 반복·AABA·블루스 문턱을 완화하고, 첫 박이 흔들리거나 템포가 바뀌는 동안 직전 안정 제안을 최대 8마디 유지하며, 수동 보정 보류를 16마디로 줄입니다. 어느 모드도 수락 없이 구조를 바꾸지 않습니다.
+  **자동 찾기 진행률과 음원/라이브 모드**: 자동 찾기 줄에 다음 기준까지 모은 마디(최소 이력 16, AABA 한 코러스 32), 수동 보류의 남은 마디, 문턱에 못 미친 가장 가까운 후보를 "후보 미확정"으로 보여 줍니다. 음원(기본)은 기존 문턱을 유지합니다. 라이브는 마디 유사도의 화성 비중을 0.95로 높이고 에너지·음색 비중을 0.05로 낮추며 반복·AABA·블루스 문턱을 완화하고, 첫 박이 흔들리거나 템포가 바뀌는 동안 직전 안정 제안을 최대 8마디 유지하며, 수동 보정 보류를 16마디로 줄입니다. **설정 > 자동 구간 전환**이 켜져 있으면(기본) 근거 0.80 이상 후보가 구간 경계에서 자동 적용되고, 끄면 수락 버튼을 누를 때까지 기다립니다. 구조 메뉴에서 원하는 구조를 직접 고르면 즉시 그 구조로 복구·고정되고 자동 찾기는 멈춥니다.
 
-- **Default form choice**: a fresh visit starts on **Auto find** (automatic detection). The menu keeps the 8-bar phrase as the counting form until a proposal is accepted, and a form the user picks stays chosen for the visit. The theory, literature, open-source comparison and the two-tier real-time plan are in [precision music-structure auto-detection strategy v2](music-structure-auto-detection-strategy-v2-2027-01-02.md).
+- **Default form choice**: a fresh visit starts on **Auto find** (automatic detection). Automatic switching is on by default (BC-03 decision, 2027-01-02); a candidate below 0.80 never switches and switching happens only at a section boundary. A form the user picks stays chosen for the visit. The theory, literature, open-source comparison and the two-tier real-time plan are in [precision music-structure auto-detection strategy v2](music-structure-auto-detection-strategy-v2-2027-01-02.md).
 
-  **기본 구조 선택**: 새로 열면 **자동 찾기**(자동 감지)로 시작합니다. 제안을 수락하기 전까지 세는 구조는 8마디 프레이즈를 유지하고, 사용자가 직접 고른 구조는 방문 동안 유지됩니다. 이론·문헌·오픈소스 비교와 2단 실시간 설계는 [정밀 음악구조 자동 감지 전략 v2](music-structure-auto-detection-strategy-v2-2027-01-02.md)에 있습니다.
+  **기본 구조 선택**: 새로 열면 **자동 찾기**(자동 감지)로 시작합니다. 자동 구간 전환은 기본 켜짐(BC-03 결정, 2027-01-02)으로, 0.80 미만 후보는 전환하지 않고 구간 경계에서만 전환합니다. 사용자가 직접 고른 구조는 방문 동안 유지됩니다. 이론·문헌·오픈소스 비교와 2단 실시간 설계는 [정밀 음악구조 자동 감지 전략 v2](music-structure-auto-detection-strategy-v2-2027-01-02.md)에 있습니다.
 
 - **Hardware**: uses the GPU (WebGPU) first. If that is not available, it runs on the CPU and shortens the listening window from 10 seconds to 6.
 
@@ -228,7 +228,7 @@ The tests can be run again from `poc/test/`. The change notice and screen delay 
 
 - **Chorus start**: the user has to tap it. The current model reports only beats and beat 1, so automatic detection needs a different method.
 
-  **코러스 시작**: 사용자가 눌러야 합니다. 자동 찾기는 AABA의 A1·A2·B·A3와 12마디 블루스의 세 구간을 제안하며, 구조 근거가 약하면 8마디·12마디 길이 후보를 표시합니다. 수락 전에는 기존 구조를 유지하며, 새 구조의 시작점은 사용자가 정합니다. 실제 음반에서의 구간 정확도는 아직 검증하지 않았습니다.
+  **코러스 시작**: 사용자가 눌러야 합니다. 자동 찾기는 AABA의 A1·A2·B·A3와 12마디 블루스의 세 구간을 제안하며, 구조 근거가 약하면 8마디·12마디 길이 후보를 표시합니다. 자동 구간 전환이 켜져 있으면(기본) 0.80 이상 후보가 경계에서 자동 적용되고, 끄면 기존 구조를 유지하며 수락 버튼으로 적용합니다. 새 구조의 시작점은 사용자가 정합니다. 실제 음반에서의 구간 정확도는 아직 검증하지 않았습니다.
 
 - **Intros, interludes and repeats**: the notice drifts when a song departs from the selected form. Tapping again on the first beat of a new chorus fixes it.
 

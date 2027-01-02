@@ -25,6 +25,8 @@ import { FPS, HOP, MelBank, RollingSpectrogram, SAMPLE_RATE, N_MELS } from "../s
 import { FormBarFeatures, FormFrameFeatures } from "../src/engine/form-features.js";
 import { PhraseEstimator, PROFILES, barSimilarity } from "../src/engine/form-estimator.js";
 import { LISTEN_MODES, LISTEN_MODE_KEY, pickListenMode, readListenMode, saveListenMode } from "../src/engine/listen-mode.js";
+import { AUTO_SWITCH_KEY, DEFAULT_AUTO_SWITCH, pickAutoSwitch, readAutoSwitch, saveAutoSwitch } from "../src/engine/auto-switch.js";
+import { shouldAutoApply } from "../src/engine/boundary.js";
 import { synthSwing } from "./swing-synth.js";
 import {
   TelemetryLog,
@@ -1199,6 +1201,59 @@ test("Listen mode defaults to studio, accepts live and survives blocked storage"
   const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
   assert.equal(readListenMode(blocked), "studio");
   assert.doesNotThrow(() => saveListenMode("live", blocked));
+});
+
+test("BC-03: automatic form switch defaults on, can be turned off, and the settings explain it", async () => {
+  assert.equal(AUTO_SWITCH_KEY, "barcount.autoSwitch");
+  assert.equal(DEFAULT_AUTO_SWITCH, true);
+  assert.equal(pickAutoSwitch(null), true);
+  assert.equal(pickAutoSwitch("on"), true);
+  assert.equal(pickAutoSwitch("off"), false);
+  assert.equal(pickAutoSwitch("false"), false);
+  assert.equal(pickAutoSwitch("unknown"), true);
+  const storage = fakeStorage();
+  assert.equal(readAutoSwitch(storage), true);
+  saveAutoSwitch(false, storage);
+  assert.equal(storage.getItem(AUTO_SWITCH_KEY), "off");
+  assert.equal(readAutoSwitch(storage), false);
+  saveAutoSwitch(true, storage);
+  assert.equal(storage.getItem(AUTO_SWITCH_KEY), "on");
+  assert.equal(readAutoSwitch(storage), true);
+  const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+  assert.equal(readAutoSwitch(blocked), true);
+  assert.doesNotThrow(() => saveAutoSwitch(false, blocked));
+
+  const page = await readFile(join(here, "../index.html"), "utf8");
+  assert.match(page, /<input id="autoSwitchEnabled" type="checkbox" checked>/);
+  assert.match(page, /data-i18n="settings\.autoSwitchNote"/);
+  assert.match(page, /<button id="formAccept" type="button" hidden>/);
+  assert.equal(ko["form.auto"], "자동 찾기 · 자동 적용");
+  assert.equal(ko["form.autoManual"], "자동 찾기 · 수동 수락");
+  assert.equal(en["form.auto"], "Auto find · auto-apply");
+  assert.equal(en["form.autoManual"], "Auto find · manual accept");
+  assert.equal(ko["form.searchAccept"]({ bars: 8 }), "8마디 사용");
+  assert.equal(en["form.searchAccept"]({ bars: 8 }), "Use 8-bar phrase");
+  assert.equal(ko["form.searchUseSong"]({ name: "32마디 AABA" }), "32마디 AABA 사용");
+  assert.equal(en["form.searchUseSong"]({ name: "32-bar AABA" }), "Use 32-bar AABA");
+  assert.match(ko["form.searchProposalManual"]({ bars: 8, strong: true, current: "8마디 프레이즈" }), /수락하면 적용/);
+  assert.match(en["form.searchProposalManual"]({ bars: 8, strong: false, current: "8-bar phrase" }), /accept to apply/);
+  assert.match(ko["form.searchSongProposalManual"]({ name: "32마디 AABA", section: "B", current: "8마디 프레이즈" }), /수락하면 적용/);
+  assert.match(en["form.searchSongProposalManual"]({ name: "32-bar AABA", section: "B", current: "8-bar phrase" }), /accept to apply/);
+  // The settings notice says the threshold, the manual accept mode and manual recovery.
+  assert.match(ko["settings.autoSwitchNote"], /0\.80/);
+  assert.match(ko["settings.autoSwitchNote"], /수락 버튼/);
+  assert.match(ko["settings.autoSwitchNote"], /복구·고정/);
+  assert.match(en["settings.autoSwitchNote"], /0\.80/);
+  assert.match(en["settings.autoSwitchNote"], /accept button/);
+  assert.match(en["settings.autoSwitchNote"], /restores and fixes/);
+
+  // Toggle gate: 0.80 at a boundary applies with the switch on; 0.799 or the switch off does not.
+  const candidate = { status: "proposal", held: false, pattern: "aaba", section: "A1", atBar: 32, boundary: 32, confidence: 0.8 };
+  assert.equal(shouldAutoApply(candidate), true);
+  assert.equal(shouldAutoApply(candidate, { autoSwitch: true }), true);
+  assert.equal(shouldAutoApply({ ...candidate, confidence: 0.799 }, { autoSwitch: true }), false);
+  assert.equal(shouldAutoApply({ ...candidate, confidence: 0.95 }, { autoSwitch: false }), false);
+  assert.equal(shouldAutoApply({ ...candidate, confidence: 0.95, sectionBoundary: { confirmed: true } }, { autoSwitch: false }), false);
 });
 
 test("i18n: auto find progress, hint and mode messages exist in both languages", async () => {

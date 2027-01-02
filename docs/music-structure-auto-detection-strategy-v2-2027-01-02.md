@@ -483,4 +483,45 @@ P4는 모델·외부 의존성 없이 끝나고, P5는 제안 우선 원칙을 �
 
 ---
 
+## 12. BC-03 결정 — 자동 구조 전환 허용과 정본 정합 (2027-01-02) / Automatic form switch allowed (BC-03)
+
+사용자 결정(2027-01-02 KST): *"BC-03: 기본 auto에서 0.80 이상 자동 전환을 정식 허용하되(별도 토글/고지·수동 복구 검증 포함), 메인 전략 정본과 회귀 시험을 맞추는 PR을 준비해 주세요."*
+
+§1–§10의 "수락 전에는 구조를 바꾸지 않는다", §5.4의 "자동 전환은 기본 꺼짐 유지" 문구는 v2 설계 시점의 기록이다. 이 결정으로 기본 동작이 다음처럼 바뀌며, 이 절이 해당 문구를 대체한다.
+
+### 12.1 적용 규칙
+
+| 항목 | 결정 후 동작 |
+| --- | --- |
+| 설정 토글 | 설정 > **자동 구간 전환** `#autoSwitchEnabled` (기본 켜짐, 기기 저장 키 `barcount.autoSwitch`). 저장소를 막은 브라우저에서는 기본 켜짐으로 동작한다. |
+| 토글 켜짐(기본) | `auto`에서 신뢰도 **0.80 이상** 후보가 제안 경계 또는 확정된 구간 경계(`shouldAutoApply(..., { autoSwitch: true })`)에서 수락 없이 자동 적용된다. 0.80 미만·제안 경계 전·보류(`held`)·약한 후보는 적용하지 않는다. |
+| 토글 꺼짐 | 같은 0.80 이상 후보도 자동 적용하지 않고, 자동 찾기 줄에 제안과 **수락 버튼**(`#formAccept`, "N마디 사용"/"이름 사용")을 표시한다. 누르면 적용하고 구조 선택이 그 구조로 바뀌어 자동 찾기가 멈춘다. 구조 메뉴의 이름도 "자동 찾기 · 수동 수락"으로 바뀐다. |
+| 수동 복구·고정 | 자동 전환 뒤에도 구조 메뉴에서 8·12·16마디·AABA 등 원하는 구조를 고르면 즉시 그 구조의 지도로 복구되고(`buildMap`), 선택이 `auto`에서 벗어나 이후 강한 후보를 무시한다. 수동 보정(`첫 박`, `새 프레이즈 시작` 등)은 기존처럼 보류를 만든다. |
+| 고지 | 설정의 "자동 구간 전환" 절에 0.80 이상 경계 자동 적용, 끄면 수락 버튼 대기, 구조 메뉴 직접 선택 시 즉시 복구·고정을 적었다. 제안 줄 문구도 토글 상태에 따라 "경계에서 자동 적용" / "수락하면 적용"으로 구분한다. |
+| 버전 | `000.003.001` → `000.004.000`. 사용자가 보는 설정 토글·수락 버튼·고지가 새로 추가된 기능이므로 `poc/src/version.js`의 버전 규칙(가운데 Minor: 사용자가 보는 기능 추가)을 따랐다. |
+
+### 12.2 코드 변경
+
+- `poc/src/engine/auto-switch.js` (신규): `AUTO_SWITCH_KEY = "barcount.autoSwitch"`, `DEFAULT_AUTO_SWITCH = true`, `pickAutoSwitch`, `readAutoSwitch`, `saveAutoSwitch`. `listen-mode.js`와 같은 방식으로 저장소 차단을 견딘다.
+- `poc/src/engine/boundary.js`: `shouldAutoApply(result, { autoSwitch = true } = {})` — 토글이 꺼져 있으면 `false`. `AUTO_APPLY_MIN_CONFIDENCE = 0.8`은 그대로다.
+- `poc/src/ui/main.js`: `autoSwitch` 상태, 설정 토글 변경 처리(`setAutoSwitch`), 토글에 따른 수락 버튼 표시·제안 문구·구조 메뉴 이름 갱신, `applyAutoForm()`에 `{ autoSwitch }` 전달, 수락 버튼으로 후보 적용(`chooseForm`).
+- `poc/index.html`: 설정의 "자동 구간 전환" 절(`#autoSwitchEnabled`, 고지 문구)과 자동 찾기 줄의 수락 버튼(`#formAccept`, 기본 숨김).
+- `poc/src/ui/i18n/ko.js`·`en.js`: `form.autoManual`, `form.searchProposalManual`, `form.searchSongProposalManual`, `form.searchAccept`, `form.searchUseSong`, `settings.autoSwitch`, `settings.autoSwitchEnable`, `settings.autoSwitchNote`.
+- `poc/src/version.js`·`poc/package.json`: `000.004.000`.
+- 문서: `README.md`, `docs/summary.md`의 "수락 전에는 바꾸지 않는다" 문구를 토글 기준으로 갱신.
+
+### 12.3 회귀 시험 (2027-01-02, Node 24 · 격리 Chromium)
+
+| 시험 | 결과 |
+| --- | --- |
+| `node poc/test/units.mjs` | **67/67**. 신규 1: 토글 기본 켜짐·저장·차단 저장소, 토글 게이트(0.80 경계 적용·0.799 미적용·꺼짐 미적용), 설정 마크업(`checked` 기본, 고지), 수락 버튼 마크업, 수동 수락 문구 |
+| `node poc/test/boundary-units.mjs` | **11/11**. 신규 1: 토글 켜짐 0.80 경계 적용·0.799 미적용·꺼짐 0.80 이상 미적용(확정 경계 포함) |
+| `node poc/test/section-label-units.mjs` | **18/18** |
+| `poc/test/ui.html` (격리 Chromium) | **8/8** |
+| 제품 페이지 합성 27개 검사 (격리 Chromium, 마이크 없이 `main.js`에 시험용 훅을 덧붙여 실행) | **27/27**: 토글 ON 0.80 경계 자동 적용·선택 `auto` 유지, ON 0.799 미적용, OFF 0.95 미적용·수락 버튼 표시·수락 시 적용·이후 강한 후보 무시, 자동 전환 뒤 12·16·8마디 수동 선택 즉시 복구·이후 0.99 후보 무시, 설정 기본 체크·고지 문구·구조 메뉴 이름 변경 |
+
+**미실시**: 실제 곡 20곡과 실기기·마이크 시험은 이 환경에서 할 수 없어 BC-01 범위로 남긴다.
+
+---
+
 *작성: Pickle (에밀리) · 2027-01-02 KST. 판단 근거와 출처는 위 표와 §9, §11에 적었다. 이 문서는 공개 저장소용이며 비공개 전략·가격·개인정보를 담지 않는다. 후속 작업자는 §9의 URL에서 원문을 다시 확인하고, 확인되지 않은 수치는 추정으로 표시하기 바란다.*

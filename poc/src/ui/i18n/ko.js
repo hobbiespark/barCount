@@ -52,6 +52,7 @@ export default {
 
   "form.label": "곡의 구조",
   "form.auto": "자동 찾기 · 자동 적용",
+  "form.autoManual": "자동 찾기 · 수동 수락",
   "form.searchIdle": ({ current }) => `음악을 들으면 구조를 찾습니다. 현재 ${current}`,
   "form.searchCollecting": ({ collected, target, current }) => `자동 분석 중 (${collected}/${target}마디) · 현재 ${current}`,
   "form.searchChecking": ({ collected, current }) => `후보 확인 중 (${collected}마디 수집) · 현재 ${current}`,
@@ -59,7 +60,9 @@ export default {
   "form.searchWeakHint": ({ hint, current }) => `신호가 약해 유지 중 · 후보 미확정, 가장 근접: ${hint} · 현재 ${current}`,
   "form.searchManual": ({ remaining, current }) => `수동 보정 후 대기 (${remaining}마디 남음) · 현재 ${current}`,
   "form.searchProposal": ({ bars, current, strong }) => `${bars}마디 구조 · ${strong ? "근거 강함" : "유력"} · 경계에서 자동 적용 · 현재 ${current}`,
+  "form.searchProposalManual": ({ bars, current, strong }) => `${bars}마디 구조 · ${strong ? "근거 강함" : "유력"} · 수락하면 적용 · 현재 ${current}`,
   "form.searchProposalHeld": ({ bars, current, strong }) => `${bars}마디 후보 유지 · ${strong ? "근거 강함" : "유력"} · 신호 흔들림 · 현재 ${current}`,
+  "form.searchAccept": ({ bars }) => `${bars}마디 사용`,
   "section.intro": "인트로 추정",
   "section.verse": "벌스 추정",
   "section.prechorus": "프리코러스 추정",
@@ -70,7 +73,9 @@ export default {
   "form.searchBlues": "12마디 블루스",
   "form.searchBarRange": ({ first, last }) => `${first}~${last}마디`,
   "form.searchSongProposal": ({ name, section, current }) => `${name} · ${section} 구간 추정 · 경계에서 자동 적용 · 현재 ${current}`,
+  "form.searchSongProposalManual": ({ name, section, current }) => `${name} · ${section} 구간 추정 · 수락하면 적용 · 현재 ${current}`,
   "form.searchSongHeld": ({ name, section, current }) => `${name} 후보 유지 · ${section} 구간 추정 · 신호 흔들림 · 현재 ${current}`,
+  "form.searchUseSong": ({ name }) => `${name} 사용`,
   "form.searchHintAaba": "AABA",
   "form.searchHintBlues": "블루스",
   "form.searchHintBars": ({ bars }) => `${bars}마디`,
@@ -114,6 +119,11 @@ export default {
   "level.clipping": "너무 큼",
   "settings.diagnostics": "진단",
   "settings.empty": "듣기를 시작하면 측정값이 나옵니다",
+
+  "settings.autoSwitch": "자동 구간 전환",
+  "settings.autoSwitchEnable": "자동 구조 전환 허용 (기본 켜짐)",
+  "settings.autoSwitchNote":
+    "근거 0.80 이상인 구조 후보를 구간 경계에서 수락 없이 자동으로 적용합니다. 끄면 후보 옆의 수락 버튼을 누를 때까지 현재 구조를 유지합니다. 구조 메뉴에서 8·12·16마디 등 원하는 구조를 직접 고르면 언제든 그 구조로 바로 복구·고정되고 자동 찾기는 멈춥니다.",
 
   "settings.telemetry": "조정 기록",
   "settings.telemetryEnable": "조정 기록을 이 기기에 저장 (기본 꺼짐)",

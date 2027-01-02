@@ -3,6 +3,7 @@ import { AUTO_FORM, danceCount, FORMS, locate, pickFormChoice } from "../engine/
 import { FormBarFeatures } from "../engine/form-features.js";
 import { PhraseEstimator } from "../engine/form-estimator.js";
 import { shouldAutoApply } from "../engine/boundary.js";
+import { readAutoSwitch, saveAutoSwitch } from "../engine/auto-switch.js";
 import { LISTEN_MODES, pickListenMode, readListenMode, saveListenMode } from "../engine/listen-mode.js";
 import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS, TAP_UNDO_MS } from "../engine/phase-compensator.js";
 import { SAMPLE_RATE } from "../engine/spectrogram.js";
@@ -27,6 +28,10 @@ const phraseBars = new FormBarFeatures();
 // Studio (recording) by default; live can be chosen in the auto find row and is saved on this device.
 // 기본은 음원 모드. 라이브는 자동 찾기 줄에서 고르고 이 기기에 저장한다.
 let listenMode = readListenMode();
+// Automatic form switch at a boundary is allowed by default (BC-03 decision). Turning it off
+// keeps proposals on screen and waits for the user's accept button.
+// 경계에서의 자동 구조 전환은 기본 허용(BC-03 결정). 끄면 후보를 화면에 남기고 수락 버튼을 기다린다.
+let autoSwitch = readAutoSwitch();
 const phraseEstimator = new PhraseEstimator({ mode: listenMode });
 let phraseGeneration = 0;
 let phraseResult = { status: "collecting" };
@@ -251,6 +256,7 @@ function learnedTitle(candidate) {
 }
 
 function formTitle(key) {
+  if (key === AUTO_FORM) return t(autoSwitch ? "form.auto" : "form.autoManual");
   return key === "learned" ? learnedTitle(learnedForm) : t(`form.${key}`);
 }
 
@@ -265,19 +271,24 @@ function renderPhraseSearch() {
   $("formSearch").hidden = !auto;
   if (!auto) {
     setText("formSearchStatus", "");
+    $("formAccept").hidden = true;
     return;
   }
   const { status, phraseBars: length, confidence, pattern, section, held,
     barsCollected = 0, targetBars = 0, holdRemaining = 0, bestHint } = phraseResult;
   const proposal = listening && status === "proposal";
+  // With automatic switching off, a candidate waits for the user's accept button.
+  // 자동 전환이 꺼져 있으면 후보는 수락 버튼을 누를 때까지 기다린다.
+  const manualAccept = proposal && !autoSwitch;
   const current = formTitle(activeForm);
   const args = { current };
   let key;
   if (!listening) {
     key = "form.searchIdle";
   } else if (proposal) {
-    key = pattern ? (held ? "form.searchSongHeld" : "form.searchSongProposal")
-      : (held ? "form.searchProposalHeld" : "form.searchProposal");
+    key = pattern
+      ? (held ? "form.searchSongHeld" : autoSwitch ? "form.searchSongProposal" : "form.searchSongProposalManual")
+      : (held ? "form.searchProposalHeld" : autoSwitch ? "form.searchProposal" : "form.searchProposalManual");
     Object.assign(args, { bars: length, strong: confidence >= 0.85 });
     if (pattern === "learned") {
       args.name = learnedTitle(phraseResult.form);
@@ -315,6 +326,8 @@ function renderPhraseSearch() {
     statusText += ` · ${t("form.boundaryImminent")}`;
   }
   setText("formSearchStatus", statusText);
+  $("formAccept").hidden = !manualAccept;
+  if (manualAccept) setText("formAccept", t(pattern ? "form.searchUseSong" : "form.searchAccept", args));
 }
 
 function resetPhraseWindow() {
@@ -336,6 +349,25 @@ function setListenMode(mode) {
   // 다음 마디부터 새 문턱을 쓰고, 모아 둔 이력은 남긴다.
   phraseResult = phraseEstimator.snapshot();
   renderPhraseSearch();
+}
+
+function renderAutoSwitch() {
+  $("autoSwitchEnabled").checked = autoSwitch;
+}
+
+/**
+ * Turns automatic form switching at a boundary on or off. Off keeps proposals visible
+ * and waits for the accept button; the menu label changes so the mode is not hidden.
+ * 경계에서의 자동 구조 전환을 켜거나 끈다. 끄면 후보가 화면에 남고 수락 버튼을
+ * 기다린다. 모드가 숨지 않도록 구조 메뉴 이름도 바뀐다.
+ */
+function setAutoSwitch(enabled) {
+  autoSwitch = !!enabled;
+  saveAutoSwitch(autoSwitch);
+  renderAutoSwitch();
+  renderFormOptions(pickFormChoice($("form").value, { learned: !!learnedForm }));
+  renderPhraseSearch();
+  renderState();
 }
 
 function setPhraseMode() {
@@ -406,7 +438,7 @@ function updatePhraseSearch(data) {
  */
 let lastAutoApplied = null;
 function applyAutoForm() {
-  if (!autoFormSelected() || !shouldAutoApply(phraseResult)) return;
+  if (!autoFormSelected() || !shouldAutoApply(phraseResult, { autoSwitch })) return;
   const key = phraseResult.pattern ?? (phraseResult.phraseBars === 8 ? "phrase8" : "phrase12");
   const signature = `${key}:${phraseResult.boundary}:${phraseResult.form?.sections?.map((s) => s.name + s.bars).join("") ?? ""}`;
   if (signature === lastAutoApplied) return;
@@ -867,9 +899,12 @@ $("auto").addEventListener("click", () => {
 $("openAdjust").addEventListener("click", () => $("adjust").showModal());
 $("openSettings").addEventListener("click", () => {
   $("settings").showModal();
+  renderAutoSwitch();
   renderStats();
   renderTelemetry();
 });
+
+$("autoSwitchEnabled").addEventListener("change", () => setAutoSwitch($("autoSwitchEnabled").checked));
 
 $("telemetryEnabled").addEventListener("change", () => {
   telemetry.setEnabled($("telemetryEnabled").checked);
@@ -913,6 +948,20 @@ function renderFormOptions(selected) {
 }
 
 $("form").addEventListener("change", () => chooseForm($("form").value));
+// Manual acceptance in the auto finder: shown only when automatic switching is off.
+// 자동 찾기의 수동 수락: 자동 전환이 꺼져 있을 때만 보인다.
+$("formAccept").addEventListener("click", () => {
+  if (!autoFormSelected() || autoSwitch || phraseResult.status !== "proposal") return;
+  const key = phraseResult.pattern ?? (phraseResult.phraseBars === 8 ? "phrase8" : "phrase12");
+  if (key === "learned") {
+    learnedForm = phraseResult.form;
+    renderFormOptions(key);
+  } else {
+    $("form").value = key;
+  }
+  chooseForm(key);
+  $("form").focus();
+});
 $("listenMode").addEventListener("change", () => {
   setListenMode($("listenMode").value);
   saveListenMode(listenMode);
@@ -940,6 +989,7 @@ function renderLanguage() {
   renderFormOptions(selected);
   $("listenMode").replaceChildren(...LISTEN_MODES.map((key) => new Option(t(`mode.${key}`), key)));
   $("listenMode").value = listenMode;
+  renderAutoSwitch();
   buildMap();
   renderState();
   renderLevel();

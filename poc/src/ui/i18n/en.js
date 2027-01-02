@@ -52,6 +52,7 @@ export default {
 
   "form.label": "Song form",
   "form.auto": "Auto find · auto-apply",
+  "form.autoManual": "Auto find · manual accept",
   "form.searchIdle": ({ current }) => `Start listening to find the song form. Current: ${current}`,
   "form.searchCollecting": ({ collected, target, current }) => `Auto analysis (${collected}/${target} bars) · Current: ${current}`,
   "form.searchChecking": ({ collected, current }) => `Checking a candidate (${collected} bars collected) · Current: ${current}`,
@@ -59,7 +60,9 @@ export default {
   "form.searchWeakHint": ({ hint, current }) => `Signal is weak · candidate unconfirmed, closest: ${hint} · Current: ${current}`,
   "form.searchManual": ({ remaining, current }) => `Waiting after manual correction (${remaining} ${remaining === 1 ? "bar" : "bars"} left) · Current: ${current}`,
   "form.searchProposal": ({ bars, current, strong }) => `${bars}-bar form · ${strong ? "strong evidence" : "likely"} · applies at the boundary · Current: ${current}`,
+  "form.searchProposalManual": ({ bars, current, strong }) => `${bars}-bar form · ${strong ? "strong evidence" : "likely"} · accept to apply · Current: ${current}`,
   "form.searchProposalHeld": ({ bars, current, strong }) => `${bars}-bar suggestion held · ${strong ? "strong evidence" : "likely"} · signal unstable · Current: ${current}`,
+  "form.searchAccept": ({ bars }) => `Use ${bars}-bar phrase`,
   "section.intro": "intro?",
   "section.verse": "verse?",
   "section.prechorus": "pre-chorus?",
@@ -70,7 +73,9 @@ export default {
   "form.searchBlues": "12-bar blues",
   "form.searchBarRange": ({ first, last }) => `bars ${first}–${last}`,
   "form.searchSongProposal": ({ name, section, current }) => `${name} · estimated section: ${section} · applies at the boundary · Current: ${current}`,
+  "form.searchSongProposalManual": ({ name, section, current }) => `${name} · estimated section: ${section} · accept to apply · Current: ${current}`,
   "form.searchSongHeld": ({ name, section, current }) => `${name} suggestion held · estimated section: ${section} · signal unstable · Current: ${current}`,
+  "form.searchUseSong": ({ name }) => `Use ${name}`,
   "form.searchHintAaba": "AABA",
   "form.searchHintBlues": "Blues",
   "form.searchHintBars": ({ bars }) => `${bars}-bar`,
@@ -114,6 +119,11 @@ export default {
   "level.clipping": "Too loud",
   "settings.diagnostics": "Diagnostics",
   "settings.empty": "Measurements appear once you start listening",
+
+  "settings.autoSwitch": "Automatic form switch",
+  "settings.autoSwitchEnable": "Allow automatic form switch (on by default)",
+  "settings.autoSwitchNote":
+    "Applies a form candidate with confidence 0.80 or higher at the section boundary without waiting for accept. When off, the current form stays until you press the accept button next to a candidate. Choosing any form (8, 12 or 16 bars and so on) from the form menu restores and fixes it immediately, and auto finding stops.",
 
   "settings.telemetry": "Tuning log",
   "settings.telemetryEnable": "Save a tuning log on this device (off by default)",
