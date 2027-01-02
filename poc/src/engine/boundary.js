@@ -107,7 +107,13 @@ export class BoundaryTracker {
       return this.snapshot();
     }
     const barsSince = index - this.lastBoundaryIndex;
-    const shaped = clamp01(evidence) * gridWeight(barsSince);
+    // A strong real transition rarely maxes every signal at once, so evidence is
+    // scaled before the grid weight; otherwise confirmation would need a
+    // textbook-perfect boundary that live music does not produce.
+    // 실제 강한 전환도 모든 신호가 동시에 최대가 되지는 않으므로, 그리드
+    // 가중치 전에 증거를 키운다. 그러지 않으면 실연주에 없는 교과서적
+    // 경계에서만 확정된다.
+    const shaped = clamp01(evidence * 1.5) * gridWeight(barsSince);
     this.probability = 1 - (1 - this.probability * decay) * (1 - shaped);
     if (barsSince >= minSectionBars && this.probability >= confirmThreshold) {
       this.lastBoundaryIndex = index;
@@ -146,8 +152,15 @@ export class BoundaryTracker {
  * 이 마디에서 시작할 때다. 코러스 중간 제안은 기다리고, 흔들려 유지 중인
  * 제안은 적용하지 않는다.
  */
-export function shouldAutoApply({ status, held, atBar, boundary, sectionBoundary } = {}) {
+// v2 strategy gate: no automatic switch below this confidence, however
+// clean the boundary looks. Weaker proposals stay visible as suggestions.
+// v2 전략 게이트: 경계가 아무리 깨끗해도 이 신뢰도 아래에서는 자동
+// 전환하지 않는다. 약한 제안은 제안으로만 보인다.
+export const AUTO_APPLY_MIN_CONFIDENCE = 0.8;
+
+export function shouldAutoApply({ status, held, atBar, boundary, sectionBoundary, confidence } = {}) {
   if (status !== "proposal" || held) return false;
+  if (!(confidence >= AUTO_APPLY_MIN_CONFIDENCE)) return false;
   if (sectionBoundary?.confirmed) return true;
   return Number.isInteger(atBar) && atBar === boundary;
 }

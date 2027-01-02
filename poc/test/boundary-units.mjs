@@ -65,7 +65,7 @@ test("imminent is reported before confirmation", () => {
   const tracker = new BoundaryTracker();
   tracker.add(0, 0);
   for (let bar = 1; bar < 8; bar++) tracker.add(bar, 0.1);
-  const snap = tracker.add(8, 0.62);
+  const snap = tracker.add(8, 0.42);
   assert.equal(snap.imminent, true);
   assert.equal(snap.confirmed, false);
 });
@@ -74,11 +74,11 @@ test("off-grid evidence is discounted against the same evidence on-grid", () => 
   const onGrid = new BoundaryTracker();
   onGrid.add(0, 0);
   for (let bar = 1; bar < 8; bar++) onGrid.add(bar, 0);
-  const on = onGrid.add(8, 0.6).probability;
+  const on = onGrid.add(8, 0.4).probability;
   const offGrid = new BoundaryTracker();
   offGrid.add(0, 0);
   for (let bar = 1; bar < 7; bar++) offGrid.add(bar, 0);
-  const off = offGrid.add(7, 0.6).probability;
+  const off = offGrid.add(7, 0.4).probability;
   assert.ok(on > off * 2, `${on} vs ${off}`);
 });
 
@@ -107,7 +107,7 @@ test("estimator results carry boundary accumulation, including manual hold", () 
   assert.equal(result.sectionBoundary.barsSinceBoundary, 7);
   // A contrasting section starting on the 8-bar grid raises probability.
   result = estimator.add({ ...featureBar(8, 6), energy: [0.1, 0.3, 0.6], accent: 1 });
-  assert.ok(result.sectionBoundary.probability > 0.3, JSON.stringify(result.sectionBoundary));
+  assert.ok(result.sectionBoundary.confirmed || result.sectionBoundary.probability > 0.3, JSON.stringify(result.sectionBoundary));
 
   estimator.manualCorrection();
   for (let bar = 9; bar < 13; bar++) result = estimator.add(featureBar(bar, 6));
@@ -119,13 +119,16 @@ test("estimator results carry boundary accumulation, including manual hold", () 
 
 
 test("auto-apply only at a boundary, never mid-cycle or while held", () => {
-  const base = { status: "proposal", held: false, atBar: 40, boundary: 32 };
+  const base = { status: "proposal", held: false, atBar: 40, boundary: 32, confidence: 0.9 };
   assert.equal(shouldAutoApply(base), false);
   assert.equal(shouldAutoApply({ ...base, atBar: 32 }), true);
   assert.equal(shouldAutoApply({ ...base, sectionBoundary: { confirmed: true } }), true);
   assert.equal(shouldAutoApply({ ...base, atBar: 32, held: true }), false);
   assert.equal(shouldAutoApply({ ...base, atBar: 32, status: "weak" }), false);
   assert.equal(shouldAutoApply(), false);
+  // v2 gate: below 0.80 confidence never auto-applies, even on a boundary.
+  assert.equal(shouldAutoApply({ ...base, atBar: 32, confidence: 0.79 }), false);
+  assert.equal(shouldAutoApply({ ...base, atBar: 32, confidence: 0.8 }), true);
 });
 
 console.log(`\n${passed} boundary tests passed`);

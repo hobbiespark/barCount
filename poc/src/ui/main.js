@@ -1,5 +1,5 @@
 import { BeatClock } from "../engine/clock.js";
-import { danceCount, FORMS, locate } from "../engine/form.js";
+import { AUTO_FORM, danceCount, FORMS, locate, pickFormChoice } from "../engine/form.js";
 import { FormBarFeatures } from "../engine/form-features.js";
 import { PhraseEstimator } from "../engine/form-estimator.js";
 import { shouldAutoApply } from "../engine/boundary.js";
@@ -78,7 +78,7 @@ function setText(id, text) {
 
 const round = (value, digits = 3) => (Number.isFinite(value) ? Math.round(value * 10 ** digits) / 10 ** digits : null);
 const formKey = () => activeForm;
-const autoFormSelected = () => $("form").value === "auto";
+const autoFormSelected = () => $("form").value === AUTO_FORM;
 
 /**
  * Current automatic estimate in flat derived numbers. Used as the "estimated" side of a correction label.
@@ -256,11 +256,9 @@ function formTitle(key) {
 
 /**
  * Shows what the automatic form finder is doing: bars collected toward the next milestone,
- * bars left in a manual hold, the closest unconfirmed candidate, or an approaching section
- * transition. Form changes themselves happen in applyAutoForm at a boundary, not here.
- * 자동 찾기가 지금 하는 일을 보여 준다: 다음 기준까지 모은 마디, 수동 보류의 남은 마디,
- * 문턱에 못 미친 가장 가까운 후보, 다가오는 섹션 전환. 구조 변경은 여기가 아니라
- * 경계에서 applyAutoForm이 한다.
+ * bars left in a manual hold, or the closest unconfirmed candidate. Form changes happen in applyAutoForm at a boundary, not here.
+ * 자동 찾기가 지금 하는 일을 보여 준다: 다음 기준까지 모은 마디, 수동 보류의 남은 마디, 문턱에 못 미친 가장 가까운 후보.
+ * 구조 변경은 경계에서 applyAutoForm이 한다.
  */
 function renderPhraseSearch() {
   const auto = autoFormSelected();
@@ -310,6 +308,9 @@ function renderPhraseSearch() {
     args.target = targetBars;
   }
   let statusText = t(key, args);
+  if (listening && phraseResult.sectionLabel?.label) {
+    statusText += ` · ${t(`section.${phraseResult.sectionLabel.label}`)}`;
+  }
   if (listening && phraseResult.sectionBoundary?.imminent) {
     statusText += ` · ${t("form.boundaryImminent")}`;
   }
@@ -392,14 +393,16 @@ function updatePhraseSearch(data) {
 }
 
 /**
- * Applies a stable proposal by itself at a boundary (strategy step 2): no accept
- * button, no mid-cycle change. The select stays on "auto" so searching continues,
- * and the estimator keeps its history. Manual form choices still win because
- * this only runs while auto is selected, and manual hold produces no proposal.
- * 안정된 제안을 경계에서 스스로 적용한다(전략 2단계): 수락 버튼도, 코러스
- * 중간 변경도 없다. 선택은 "자동"에 남아 탐색이 이어지고 추정기 이력도 유지된다.
- * 수동 구조 선택이 우선인 이유는 자동일 때만 돌고, 수동 보류 중에는 제안이
- * 나오지 않기 때문이다.
+ * Applies a stable, strong-evidence proposal by itself at a boundary
+ * (strategy step 2, gated by the v2 rule: no auto switch below 0.80
+ * confidence). No accept button, no mid-cycle change. The select stays on
+ * "auto" so searching continues and the estimator keeps its history.
+ * Manual choices still win: this only runs while auto is selected, and
+ * manual hold produces no proposal.
+ * 안정되고 근거가 강한 제안을 경계에서 스스로 적용한다(전략 2단계,
+ * v2 규칙 게이트: 신뢰도 0.80 미만 자동 전환 금지). 수락 버튼도 코러스
+ * 중간 변경도 없다. 선택은 "자동"에 남아 탐색과 추정 이력이 이어진다.
+ * 수동 선택이 우선이다: 자동일 때만 돌고 수동 보류 중에는 제안이 없다.
  */
 let lastAutoApplied = null;
 function applyAutoForm() {
@@ -900,10 +903,10 @@ function chooseForm(key) {
 }
 
 function renderFormOptions(selected) {
-  const keys = ["auto", ...Object.keys(FORMS)];
+  const keys = [AUTO_FORM, ...Object.keys(FORMS)];
   if (learnedForm) keys.push("learned");
   $("form").replaceChildren(...keys.map(key => new Option(formTitle(key), key)));
-  $("form").value = selected;
+  $("form").value = pickFormChoice(selected, { learned: !!learnedForm });
 }
 
 $("form").addEventListener("change", () => chooseForm($("form").value));
@@ -926,7 +929,11 @@ function renderLanguage() {
   translatePage();
   setText("appVersion", t("settings.version", { version: APP_VERSION }));
   renderTapFeedback();
-  const selected = $("form").value || "auto";
+  // The form choice is not saved; a fresh visit starts on automatic detection, and a choice
+  // made during the visit stays across a language change because the menu keeps its value.
+  // 구조 선택은 저장하지 않는다. 새로 열면 자동 감지로 시작하고, 방문 중 고른 값은
+  // 언어를 바꿔도 메뉴가 값을 그대로 가지므로 유지된다.
+  const selected = pickFormChoice($("form").value, { learned: !!learnedForm });
   renderFormOptions(selected);
   $("listenMode").replaceChildren(...LISTEN_MODES.map((key) => new Option(t(`mode.${key}`), key)));
   $("listenMode").value = listenMode;
