@@ -131,4 +131,20 @@ test("auto-apply only at a boundary, never mid-cycle or while held", () => {
   assert.equal(shouldAutoApply({ ...base, atBar: 32, confidence: 0.8 }), true);
 });
 
+test("BC-03 toggle gates automatic switch: on applies at 0.80+, off waits for manual accept", () => {
+  const base = { status: "proposal", held: false, atBar: 32, boundary: 32, confidence: 0.9 };
+  // Toggle in its default state (autoSwitch = true): 0.80 and above applies at the boundary.
+  assert.equal(shouldAutoApply(base, { autoSwitch: true }), true);
+  assert.equal(shouldAutoApply(base), true);
+  // 0.799 never applies with the switch on.
+  assert.equal(shouldAutoApply({ ...base, confidence: 0.799 }, { autoSwitch: true }), false);
+  assert.equal(shouldAutoApply({ ...base, atBar: 40, confidence: 0.799 }, { autoSwitch: true }), false);
+  // Toggle off: even a strong candidate on a confirmed boundary does not switch by itself.
+  assert.equal(shouldAutoApply(base, { autoSwitch: false }), false);
+  assert.equal(shouldAutoApply({ ...base, confidence: 0.99, sectionBoundary: { confirmed: true } }, { autoSwitch: false }), false);
+  assert.equal(shouldAutoApply({ ...base, held: true }, { autoSwitch: false }), false);
+  // With the switch on, a confirmed section boundary still needs 0.80.
+  assert.equal(shouldAutoApply({ ...base, confidence: 0.799, sectionBoundary: { confirmed: true } }, { autoSwitch: true }), false);
+});
+
 console.log(`\n${passed} boundary tests passed`);

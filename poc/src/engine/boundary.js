@@ -158,7 +158,16 @@ export class BoundaryTracker {
 // 전환하지 않는다. 약한 제안은 제안으로만 보인다.
 export const AUTO_APPLY_MIN_CONFIDENCE = 0.8;
 
-export function shouldAutoApply({ status, held, atBar, boundary, sectionBoundary, confidence } = {}) {
+/**
+ * BC-03 decision (2027-01-02): automatic switching at 0.80 or higher is allowed by default
+ * under the user's toggle (Settings > Automatic form switch). With the toggle off, the same
+ * candidate stays visible and waits for the user's manual accept instead.
+ * BC-03 결정(2027-01-02): 0.80 이상 자동 전환을 사용자 토글(설정 > 자동 구조 전환)
+ * 아래에서 기본 허용한다. 토글을 끄면 같은 후보가 보이기만 하고 사용자의 수동
+ * 수락을 기다린다.
+ */
+export function shouldAutoApply({ status, held, atBar, boundary, sectionBoundary, confidence } = {}, { autoSwitch = true } = {}) {
+  if (!autoSwitch) return false;
   if (status !== "proposal" || held) return false;
   if (!(confidence >= AUTO_APPLY_MIN_CONFIDENCE)) return false;
   if (sectionBoundary?.confirmed) return true;

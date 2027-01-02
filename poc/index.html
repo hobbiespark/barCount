@@ -28,6 +28,7 @@
     <select id="form" class="chip" data-i18n-label="form.label" aria-describedby="formSearchStatus"></select>
     <div id="formSearch" class="form-search" hidden>
       <p id="formSearchStatus" role="status"></p>
+      <button id="formAccept" type="button" hidden></button>
       <select id="listenMode" class="quiet" data-i18n-label="mode.label"></select>
     </div>
     <div class="bar-caption"><span id="barStar" class="bar-star" aria-hidden="true">★</span><p id="bar" class="bar"></p></div>
@@ -94,6 +95,14 @@
     <meter id="level" min="-70" max="0" low="-50" high="-3" optimum="-20" value="-70"></meter>
     <span id="levelText"></span>
   </div>
+  <section class="telemetry auto-switch" aria-labelledby="autoSwitchTitle">
+    <h3 id="autoSwitchTitle" data-i18n="settings.autoSwitch"></h3>
+    <label class="check" for="autoSwitchEnabled">
+      <input id="autoSwitchEnabled" type="checkbox" checked>
+      <span data-i18n="settings.autoSwitchEnable"></span>
+    </label>
+    <p class="note" data-i18n="settings.autoSwitchNote"></p>
+  </section>
   <details id="diagnostics">
     <summary data-i18n="settings.diagnostics"></summary>
     <p id="statsEmpty" class="note" data-i18n="settings.empty"></p>
