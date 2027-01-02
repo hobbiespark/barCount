@@ -369,7 +369,7 @@ export class PhraseEstimator {
    * 마디를 더하지 않은 현재 진행 정보. 초기화 직후 화면에 숫자를 바로 보여 줄 때 쓴다.
    */
   snapshot() {
-    if (this.profile.stableBars > 0 && this.lastStable) return { ...this.lastStable, held: true, ...this.progress(), boundary: this.boundaryTracker.snapshot() };
+    if (this.profile.stableBars > 0 && this.lastStable) return { ...this.lastStable, held: true, ...this.progress(), sectionBoundary: this.boundaryTracker.snapshot() };
     return this.plain({ status: this.hold > 0 ? "manual" : "collecting" });
   }
 
@@ -378,7 +378,7 @@ export class PhraseEstimator {
     // so the screen can show an approaching transition before any form change.
     // 경계 축적은 수동 보류 중에도 모든 결과에 실려, 구조가 바뀌기 전에
     // 화면이 전환 임박을 보여 줄 수 있게 한다.
-    return { ...result, ...this.progress(), boundary: this.boundaryTracker.snapshot() };
+    return { ...result, ...this.progress(), sectionBoundary: this.boundaryTracker.snapshot() };
   }
 
   remember(proposal) {
@@ -400,7 +400,7 @@ export class PhraseEstimator {
     if (p.stableBars > 0 && this.lastStable) {
       if (this.heldMisses < p.stableBars) {
         this.heldMisses++;
-        return { ...this.lastStable, held: true, ...this.progress(), boundary: this.boundaryTracker.snapshot() };
+        return { ...this.lastStable, held: true, ...this.progress(), sectionBoundary: this.boundaryTracker.snapshot() };
       }
       this.lastStable = null;
       this.heldMisses = 0;

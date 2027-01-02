@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BoundaryTracker, gridWeight, transitionEvidence } from "../src/engine/boundary.js";
+import { BoundaryTracker, gridWeight, shouldAutoApply, transitionEvidence } from "../src/engine/boundary.js";
 import { PhraseEstimator } from "../src/engine/form-estimator.js";
 
 let passed = 0;
@@ -103,17 +103,29 @@ test("estimator results carry boundary accumulation, including manual hold", () 
   const estimator = new PhraseEstimator();
   let result;
   for (let bar = 0; bar < 8; bar++) result = estimator.add(featureBar(bar, 0));
-  assert.ok(result.boundary, "boundary field present");
-  assert.equal(result.boundary.barsSinceBoundary, 7);
+  assert.ok(result.sectionBoundary, "boundary field present");
+  assert.equal(result.sectionBoundary.barsSinceBoundary, 7);
   // A contrasting section starting on the 8-bar grid raises probability.
   result = estimator.add({ ...featureBar(8, 6), energy: [0.1, 0.3, 0.6], accent: 1 });
-  assert.ok(result.boundary.probability > 0.3, JSON.stringify(result.boundary));
+  assert.ok(result.sectionBoundary.probability > 0.3, JSON.stringify(result.sectionBoundary));
 
   estimator.manualCorrection();
   for (let bar = 9; bar < 13; bar++) result = estimator.add(featureBar(bar, 6));
   assert.equal(result.status, "manual");
-  assert.ok(result.boundary, "boundary accumulates during manual hold");
-  assert.equal(result.boundary.barsSinceBoundary, 3);
+  assert.ok(result.sectionBoundary, "boundary accumulates during manual hold");
+  assert.equal(result.sectionBoundary.barsSinceBoundary, 3);
+});
+
+
+
+test("auto-apply only at a boundary, never mid-cycle or while held", () => {
+  const base = { status: "proposal", held: false, atBar: 40, boundary: 32 };
+  assert.equal(shouldAutoApply(base), false);
+  assert.equal(shouldAutoApply({ ...base, atBar: 32 }), true);
+  assert.equal(shouldAutoApply({ ...base, sectionBoundary: { confirmed: true } }), true);
+  assert.equal(shouldAutoApply({ ...base, atBar: 32, held: true }), false);
+  assert.equal(shouldAutoApply({ ...base, atBar: 32, status: "weak" }), false);
+  assert.equal(shouldAutoApply(), false);
 });
 
 console.log(`\n${passed} boundary tests passed`);

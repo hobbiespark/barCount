@@ -2,6 +2,7 @@ import { BeatClock } from "../engine/clock.js";
 import { danceCount, FORMS, locate } from "../engine/form.js";
 import { FormBarFeatures } from "../engine/form-features.js";
 import { PhraseEstimator } from "../engine/form-estimator.js";
+import { shouldAutoApply } from "../engine/boundary.js";
 import { LISTEN_MODES, pickListenMode, readListenMode, saveListenMode } from "../engine/listen-mode.js";
 import { BLUETOOTH_OFFSET_MS, compensateTap, isDuplicateTap, SPEAKER_OFFSET_MS, TAP_UNDO_MS } from "../engine/phase-compensator.js";
 import { SAMPLE_RATE } from "../engine/spectrogram.js";
@@ -255,9 +256,11 @@ function formTitle(key) {
 
 /**
  * Shows what the automatic form finder is doing: bars collected toward the next milestone,
- * bars left in a manual hold, or the closest unconfirmed candidate. It only shows; it never changes the form.
- * 자동 찾기가 지금 하는 일을 보여 준다: 다음 기준까지 모은 마디, 수동 보류의 남은 마디, 문턱에 못 미친 가장 가까운 후보.
- * 보여 주기만 하며 구조를 바꾸지 않는다.
+ * bars left in a manual hold, the closest unconfirmed candidate, or an approaching section
+ * transition. Form changes themselves happen in applyAutoForm at a boundary, not here.
+ * 자동 찾기가 지금 하는 일을 보여 준다: 다음 기준까지 모은 마디, 수동 보류의 남은 마디,
+ * 문턱에 못 미친 가장 가까운 후보, 다가오는 섹션 전환. 구조 변경은 여기가 아니라
+ * 경계에서 applyAutoForm이 한다.
  */
 function renderPhraseSearch() {
   const auto = autoFormSelected();
@@ -269,7 +272,6 @@ function renderPhraseSearch() {
   const { status, phraseBars: length, confidence, pattern, section, held,
     barsCollected = 0, targetBars = 0, holdRemaining = 0, bestHint } = phraseResult;
   const proposal = listening && status === "proposal";
-  $("formAccept").hidden = !proposal;
   const current = formTitle(activeForm);
   const args = { current };
   let key;
@@ -307,8 +309,11 @@ function renderPhraseSearch() {
     args.collected = barsCollected;
     args.target = targetBars;
   }
-  setText("formSearchStatus", t(key, args));
-  if (proposal) setText("formAccept", t(pattern ? "form.searchUseSong" : "form.searchAccept", args));
+  let statusText = t(key, args);
+  if (listening && phraseResult.sectionBoundary?.imminent) {
+    statusText += ` · ${t("form.boundaryImminent")}`;
+  }
+  setText("formSearchStatus", statusText);
 }
 
 function resetPhraseWindow() {
@@ -382,7 +387,39 @@ function updatePhraseSearch(data) {
         confidence: round(phraseResult.confidence), pattern: phraseResult.pattern, section: phraseResult.section,
       });
     }
+    applyAutoForm();
   }
+}
+
+/**
+ * Applies a stable proposal by itself at a boundary (strategy step 2): no accept
+ * button, no mid-cycle change. The select stays on "auto" so searching continues,
+ * and the estimator keeps its history. Manual form choices still win because
+ * this only runs while auto is selected, and manual hold produces no proposal.
+ * 안정된 제안을 경계에서 스스로 적용한다(전략 2단계): 수락 버튼도, 코러스
+ * 중간 변경도 없다. 선택은 "자동"에 남아 탐색이 이어지고 추정기 이력도 유지된다.
+ * 수동 구조 선택이 우선인 이유는 자동일 때만 돌고, 수동 보류 중에는 제안이
+ * 나오지 않기 때문이다.
+ */
+let lastAutoApplied = null;
+function applyAutoForm() {
+  if (!autoFormSelected() || !shouldAutoApply(phraseResult)) return;
+  const key = phraseResult.pattern ?? (phraseResult.phraseBars === 8 ? "phrase8" : "phrase12");
+  const signature = `${key}:${phraseResult.boundary}:${phraseResult.form?.sections?.map((s) => s.name + s.bars).join("") ?? ""}`;
+  if (signature === lastAutoApplied) return;
+  lastAutoApplied = signature;
+  if (key === "learned") learnedForm = phraseResult.form;
+  const selected = key === "learned" ? learnedForm : FORMS[key];
+  if (!selected || form === selected) return;
+  activeForm = key;
+  form = selected;
+  clock.clearForm();
+  buildMap();
+  telemetry.record("barcount.form.autoApplied", {
+    form: key, atBar: phraseResult.atBar, boundary: phraseResult.boundary,
+    confidence: round(phraseResult.confidence),
+  });
+  renderState();
 }
 
 function setMode(next) {
@@ -874,18 +911,6 @@ $("listenMode").addEventListener("change", () => {
   setListenMode($("listenMode").value);
   saveListenMode(listenMode);
 });
-$("formAccept").addEventListener("click", () => {
-  if (!autoFormSelected() || phraseResult.status !== "proposal") return;
-  const key = phraseResult.pattern ?? (phraseResult.phraseBars === 8 ? "phrase8" : "phrase12");
-  if (key === "learned") {
-    learnedForm = phraseResult.form;
-    renderFormOptions(key);
-  } else {
-    $("form").value = key;
-  }
-  chooseForm(key);
-  $("form").focus();
-});
 $("device").addEventListener("change", async () => {
   if (!listening) return;
   await stop();
@@ -901,7 +926,7 @@ function renderLanguage() {
   translatePage();
   setText("appVersion", t("settings.version", { version: APP_VERSION }));
   renderTapFeedback();
-  const selected = $("form").value || "phrase8";
+  const selected = $("form").value || "auto";
   renderFormOptions(selected);
   $("listenMode").replaceChildren(...LISTEN_MODES.map((key) => new Option(t(`mode.${key}`), key)));
   $("listenMode").value = listenMode;

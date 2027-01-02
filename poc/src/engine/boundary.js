@@ -135,3 +135,19 @@ export class BoundaryTracker {
     };
   }
 }
+
+/**
+ * Whether a form proposal may apply itself right now (strategy step 2).
+ * Applying happens only at a boundary: either a section boundary just
+ * confirmed, or the proposal's own cycle starts at this bar. Mid-cycle
+ * proposals wait, and a held (unstable) proposal never applies.
+ * 구조 제안을 지금 자동 적용해도 되는지(전략 2단계).
+ * 적용은 경계에서만 한다: 섹션 경계가 방금 확정됐거나, 제안의 코러스가
+ * 이 마디에서 시작할 때다. 코러스 중간 제안은 기다리고, 흔들려 유지 중인
+ * 제안은 적용하지 않는다.
+ */
+export function shouldAutoApply({ status, held, atBar, boundary, sectionBoundary } = {}) {
+  if (status !== "proposal" || held) return false;
+  if (sectionBoundary?.confirmed) return true;
+  return Number.isInteger(atBar) && atBar === boundary;
+}
