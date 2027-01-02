@@ -1,4 +1,5 @@
 import { FORMS, locate } from "./form.js";
+import { BoundaryTracker, transitionEvidence } from "./boundary.js";
 import { DEFAULT_LISTEN_MODE, pickListenMode } from "./listen-mode.js";
 
 const PRESET_HISTORY_BARS = 48;
@@ -319,6 +320,7 @@ export class PhraseEstimator {
     this.previousSong = null;
     this.confirmedSong = null;
     this.hold = hold;
+    this.boundaryTracker = new BoundaryTracker();
     this.lastStable = null;
     this.heldMisses = 0;
   }
@@ -367,12 +369,16 @@ export class PhraseEstimator {
    * 마디를 더하지 않은 현재 진행 정보. 초기화 직후 화면에 숫자를 바로 보여 줄 때 쓴다.
    */
   snapshot() {
-    if (this.profile.stableBars > 0 && this.lastStable) return { ...this.lastStable, held: true, ...this.progress() };
-    return { status: this.hold > 0 ? "manual" : "collecting", ...this.progress() };
+    if (this.profile.stableBars > 0 && this.lastStable) return { ...this.lastStable, held: true, ...this.progress(), boundary: this.boundaryTracker.snapshot() };
+    return this.plain({ status: this.hold > 0 ? "manual" : "collecting" });
   }
 
   plain(result) {
-    return { ...result, ...this.progress() };
+    // Boundary accumulation rides along on every result, including manual hold,
+    // so the screen can show an approaching transition before any form change.
+    // 경계 축적은 수동 보류 중에도 모든 결과에 실려, 구조가 바뀌기 전에
+    // 화면이 전환 임박을 보여 줄 수 있게 한다.
+    return { ...result, ...this.progress(), boundary: this.boundaryTracker.snapshot() };
   }
 
   remember(proposal) {
@@ -394,7 +400,7 @@ export class PhraseEstimator {
     if (p.stableBars > 0 && this.lastStable) {
       if (this.heldMisses < p.stableBars) {
         this.heldMisses++;
-        return { ...this.lastStable, held: true, ...this.progress() };
+        return { ...this.lastStable, held: true, ...this.progress(), boundary: this.boundaryTracker.snapshot() };
       }
       this.lastStable = null;
       this.heldMisses = 0;
@@ -413,6 +419,17 @@ export class PhraseEstimator {
     if (last && bar.index !== last.index + 1) this.reset(this.hold);
     this.bars.push(bar);
     if (this.bars.length > HISTORY_BARS) this.bars.shift();
+    // Accumulate section-boundary evidence from the move into this bar, even
+    // during manual hold: hold pauses form proposals, not listening.
+    // 이 마디로 들어오는 전환 증거를 수동 보류 중에도 축적한다.
+    // 보류는 구조 제안만 멈추고 듣는 것은 멈추지 않는다.
+    const previousBar = this.bars.at(-2);
+    this.boundaryTracker.add(bar.index, previousBar ? transitionEvidence({
+      novelty: 1 - similarity(previousBar, bar, p),
+      accent: bar.accent,
+      brighter: Math.max(0, bar.energy[2] - previousBar.energy[2]),
+      bassDrop: Math.max(0, previousBar.energy[0] - bar.energy[0]),
+    }) : 0);
     if (this.hold > 0) {
       this.hold--;
       return this.plain({ status: "manual" });
