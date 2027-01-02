@@ -43,6 +43,7 @@ export const EVENTS = Object.freeze([
   "barcount.correction.half_shift",
   "barcount.correction.form_start",
   "barcount.form.proposal",
+  "barcount.form.auto_switch",
 ]);
 const ALLOWED = new Set(EVENTS);
 
