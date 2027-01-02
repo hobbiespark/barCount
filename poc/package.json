@@ -5,6 +5,6 @@
   "type": "module",
   "description": "barCount POC page and engine. The page runs in a browser; this file lets Node run the engine unit tests.",
   "scripts": {
-    "test": "node test/units.mjs && node test/boundary-units.mjs"
+    "test": "node test/units.mjs && node test/boundary-units.mjs && node test/section-label-units.mjs"
   }
 }

@@ -107,7 +107,13 @@ export class BoundaryTracker {
       return this.snapshot();
     }
     const barsSince = index - this.lastBoundaryIndex;
-    const shaped = clamp01(evidence) * gridWeight(barsSince);
+    // A strong real transition rarely maxes every signal at once, so evidence is
+    // scaled before the grid weight; otherwise confirmation would need a
+    // textbook-perfect boundary that live music does not produce.
+    // 실제 강한 전환도 모든 신호가 동시에 최대가 되지는 않으므로, 그리드
+    // 가중치 전에 증거를 키운다. 그러지 않으면 실연주에 없는 교과서적
+    // 경계에서만 확정된다.
+    const shaped = clamp01(evidence * 1.5) * gridWeight(barsSince);
     this.probability = 1 - (1 - this.probability * decay) * (1 - shaped);
     if (barsSince >= minSectionBars && this.probability >= confirmThreshold) {
       this.lastBoundaryIndex = index;

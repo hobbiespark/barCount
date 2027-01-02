@@ -1,5 +1,6 @@
 import { FORMS, locate } from "./form.js";
 import { BoundaryTracker, transitionEvidence } from "./boundary.js";
+import { labelSection, sectionFeatures } from "./section-label.js";
 import { DEFAULT_LISTEN_MODE, pickListenMode } from "./listen-mode.js";
 
 const PRESET_HISTORY_BARS = 48;
@@ -321,6 +322,8 @@ export class PhraseEstimator {
     this.confirmedSong = null;
     this.hold = hold;
     this.boundaryTracker = new BoundaryTracker();
+    this.sectionBars = [];
+    this.completedSections = [];
     this.lastStable = null;
     this.heldMisses = 0;
   }
@@ -369,7 +372,7 @@ export class PhraseEstimator {
    * 마디를 더하지 않은 현재 진행 정보. 초기화 직후 화면에 숫자를 바로 보여 줄 때 쓴다.
    */
   snapshot() {
-    if (this.profile.stableBars > 0 && this.lastStable) return { ...this.lastStable, held: true, ...this.progress(), sectionBoundary: this.boundaryTracker.snapshot() };
+    if (this.profile.stableBars > 0 && this.lastStable) return { ...this.lastStable, held: true, ...this.progress(), sectionBoundary: this.boundaryTracker.snapshot(), sectionLabel: this.currentSectionLabel() };
     return this.plain({ status: this.hold > 0 ? "manual" : "collecting" });
   }
 
@@ -378,7 +381,7 @@ export class PhraseEstimator {
     // so the screen can show an approaching transition before any form change.
     // 경계 축적은 수동 보류 중에도 모든 결과에 실려, 구조가 바뀌기 전에
     // 화면이 전환 임박을 보여 줄 수 있게 한다.
-    return { ...result, ...this.progress(), sectionBoundary: this.boundaryTracker.snapshot() };
+    return { ...result, ...this.progress(), sectionBoundary: this.boundaryTracker.snapshot(), sectionLabel: this.currentSectionLabel() };
   }
 
   remember(proposal) {
@@ -400,7 +403,7 @@ export class PhraseEstimator {
     if (p.stableBars > 0 && this.lastStable) {
       if (this.heldMisses < p.stableBars) {
         this.heldMisses++;
-        return { ...this.lastStable, held: true, ...this.progress(), sectionBoundary: this.boundaryTracker.snapshot() };
+        return { ...this.lastStable, held: true, ...this.progress(), sectionBoundary: this.boundaryTracker.snapshot(), sectionLabel: this.currentSectionLabel() };
       }
       this.lastStable = null;
       this.heldMisses = 0;
@@ -411,6 +414,36 @@ export class PhraseEstimator {
       if (bestHint) result.bestHint = bestHint;
     }
     return result;
+  }
+
+  /**
+   * Repeat similarity of the current section against earlier sections:
+   * aligned bar similarity over the shared length, best match wins.
+   * 현재 섹션과 이전 섹션들의 반복 유사도: 겹치는 길이만큼 마디를 맞춰
+   * 비교하고 가장 닮은 값을 쓴다.
+   */
+  sectionRepeat(bars) {
+    let best = 0;
+    for (const section of this.completedSections) {
+      const shared = Math.min(bars.length, section.bars.length);
+      if (shared < 4) continue;
+      let score = 0;
+      for (let i = 0; i < shared; i++) score += similarity(bars[i], section.bars[i], this.profile);
+      best = Math.max(best, score / shared);
+    }
+    return best;
+  }
+
+  currentSectionLabel() {
+    if (!this.sectionBars.length) return null;
+    const result = labelSection(sectionFeatures(this.sectionBars), {
+      sectionIndex: this.completedSections.length,
+      repeat: this.sectionRepeat(this.sectionBars),
+      seenChorus: this.completedSections.some((section) => section.label === "chorus"),
+      previousLabel: this.completedSections.at(-1)?.label ?? null,
+    });
+    return { ...result, barsInSection: this.sectionBars.length,
+      sectionIndex: this.completedSections.length };
   }
 
   add(bar, reliableDownbeat = true) {
@@ -430,6 +463,23 @@ export class PhraseEstimator {
       brighter: Math.max(0, bar.energy[2] - previousBar.energy[2]),
       bassDrop: Math.max(0, previousBar.energy[0] - bar.energy[0]),
     }) : 0);
+    // A confirmed boundary closes the previous section and starts a new one
+    // at this bar; its final label is fixed with full-section features.
+    // 확정된 경계는 이전 섹션을 닫고 이 마디에서 새 섹션을 시작한다.
+    // 닫힌 섹션의 라벨은 전체 특징으로 확정한다.
+    if (this.boundaryTracker.confirmedIndex === bar.index && this.sectionBars.length) {
+      const closed = this.sectionBars;
+      const { label } = labelSection(sectionFeatures(closed), {
+        sectionIndex: this.completedSections.length,
+        repeat: this.sectionRepeat(closed),
+        seenChorus: this.completedSections.some((section) => section.label === "chorus"),
+        previousLabel: this.completedSections.at(-1)?.label ?? null,
+      });
+      this.completedSections.push({ bars: closed, label });
+      if (this.completedSections.length > 24) this.completedSections.shift();
+      this.sectionBars = [];
+    }
+    this.sectionBars.push(bar);
     if (this.hold > 0) {
       this.hold--;
       return this.plain({ status: "manual" });

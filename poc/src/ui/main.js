@@ -310,6 +310,9 @@ function renderPhraseSearch() {
     args.target = targetBars;
   }
   let statusText = t(key, args);
+  if (listening && phraseResult.sectionLabel?.label) {
+    statusText += ` · ${t(`section.${phraseResult.sectionLabel.label}`)}`;
+  }
   if (listening && phraseResult.sectionBoundary?.imminent) {
     statusText += ` · ${t("form.boundaryImminent")}`;
   }
