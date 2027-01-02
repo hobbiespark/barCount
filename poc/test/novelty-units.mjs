@@ -49,4 +49,10 @@ test("boundary scoring: ±1 bar hits, duplicates are false positives", () => {
   assert.equal(exact.f1, 1);
 });
 
+test("boundary scoring maximizes hits for adjacent boundaries regardless of input order", () => {
+  assert.equal(scoreBoundaries([5, 4], [4, 3], 1).hits, 2);
+  assert.equal(scoreBoundaries([8, 9, 10], [7, 8, 9], 1).hits, 3);
+  assert.equal(scoreBoundaries([4, 5], [4, 4], 1).hits, 1);
+});
+
 console.log(`\n${passed} novelty tests passed`);

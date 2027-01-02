@@ -3,34 +3,35 @@
  *
  * mir_eval-style hit-rate scoring adapted to bar units: a detected boundary
  * hits when a reference boundary lies within the tolerance (strategy reports
- * ±1 bar alongside HR@0.5s/HR@3s). Matching is one-to-one, nearest first, so
- * duplicate detections near one reference count as false positives.
+ * ±1 bar alongside HR@0.5s/HR@3s). Match as many pairs as possible, with at
+ * most one hit per reference or detected bar position.
  *
  * 로컬 평가용 경계 채점(전략 v2 P4, §7).
  *
  * mir_eval식 적중률 채점을 마디 단위로 옮겼다: 검출 경계는 허용 오차 안에
  * 참조 경계가 있을 때 적중한다(전략은 HR@0.5s/HR@3s와 함께 ±1마디를
- * 보고한다). 매칭은 가까운 순 일대일이라, 참조 하나 근처의 중복 검출은
- * 오탐으로 센다.
+ * 보고한다). 한 마디 위치는 한 번만 맞출 수 있으며, 허용 범위 안에서
+ * 일대일 적중 건수가 최대가 되도록 센다.
  */
 
 export function scoreBoundaries(reference, detected, toleranceBars = 1) {
-  const pairs = [];
-  for (const ref of reference) {
-    for (const det of detected) {
-      const distance = Math.abs(ref - det);
-      if (distance <= toleranceBars) pairs.push({ ref, det, distance });
-    }
-  }
-  pairs.sort((a, b) => a.distance - b.distance);
-  const usedRef = new Set();
-  const usedDet = new Set();
+  const refs = [...new Set(reference)].sort((a, b) => a - b);
+  const detections = [...new Set(detected)].sort((a, b) => a - b);
+  let refIndex = 0;
+  let detectedIndex = 0;
   let hits = 0;
-  for (const { ref, det } of pairs) {
-    if (usedRef.has(ref) || usedDet.has(det)) continue;
-    usedRef.add(ref);
-    usedDet.add(det);
-    hits++;
+  while (refIndex < refs.length && detectedIndex < detections.length) {
+    const offset = detections[detectedIndex] - refs[refIndex];
+    if (offset < -toleranceBars) {
+      detectedIndex++;
+    } else if (offset > toleranceBars) {
+      refIndex++;
+    } else {
+      // Matching the earliest compatible pair leaves later pairs available.
+      hits++;
+      refIndex++;
+      detectedIndex++;
+    }
   }
   const precision = detected.length ? hits / detected.length : 0;
   const recall = reference.length ? hits / reference.length : 0;

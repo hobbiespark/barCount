@@ -19,3 +19,4 @@ jobs:
         with:
           node-version: '24'
       - run: node poc/test/units.mjs
+      - run: node poc/test/novelty-units.mjs
