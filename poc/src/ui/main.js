@@ -1,5 +1,5 @@
 import { BeatClock } from "../engine/clock.js";
-import { danceCount, FORMS, locate } from "../engine/form.js";
+import { AUTO_FORM, danceCount, FORMS, locate, pickFormChoice } from "../engine/form.js";
 import { FormBarFeatures } from "../engine/form-features.js";
 import { PhraseEstimator } from "../engine/form-estimator.js";
 import { LISTEN_MODES, pickListenMode, readListenMode, saveListenMode } from "../engine/listen-mode.js";
@@ -77,7 +77,7 @@ function setText(id, text) {
 
 const round = (value, digits = 3) => (Number.isFinite(value) ? Math.round(value * 10 ** digits) / 10 ** digits : null);
 const formKey = () => activeForm;
-const autoFormSelected = () => $("form").value === "auto";
+const autoFormSelected = () => $("form").value === AUTO_FORM;
 
 /**
  * Current automatic estimate in flat derived numbers. Used as the "estimated" side of a correction label.
@@ -863,10 +863,10 @@ function chooseForm(key) {
 }
 
 function renderFormOptions(selected) {
-  const keys = ["auto", ...Object.keys(FORMS)];
+  const keys = [AUTO_FORM, ...Object.keys(FORMS)];
   if (learnedForm) keys.push("learned");
   $("form").replaceChildren(...keys.map(key => new Option(formTitle(key), key)));
-  $("form").value = selected;
+  $("form").value = pickFormChoice(selected, { learned: !!learnedForm });
 }
 
 $("form").addEventListener("change", () => chooseForm($("form").value));
@@ -901,7 +901,11 @@ function renderLanguage() {
   translatePage();
   setText("appVersion", t("settings.version", { version: APP_VERSION }));
   renderTapFeedback();
-  const selected = $("form").value || "phrase8";
+  // The form choice is not saved; a fresh visit starts on automatic detection, and a choice
+  // made during the visit stays across a language change because the menu keeps its value.
+  // 구조 선택은 저장하지 않는다. 새로 열면 자동 감지로 시작하고, 방문 중 고른 값은
+  // 언어를 바꿔도 메뉴가 값을 그대로 가지므로 유지된다.
+  const selected = pickFormChoice($("form").value, { learned: !!learnedForm });
   renderFormOptions(selected);
   $("listenMode").replaceChildren(...LISTEN_MODES.map((key) => new Option(t(`mode.${key}`), key)));
   $("listenMode").value = listenMode;

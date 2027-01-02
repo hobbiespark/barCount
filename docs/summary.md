@@ -164,6 +164,10 @@ src/io    spectrogram.js     model.js           estimate.js  clock.js    form.js
 
   **자동 찾기 진행률과 음원/라이브 모드**: 자동 찾기 줄에 다음 기준까지 모은 마디(최소 이력 16, AABA 한 코러스 32), 수동 보류의 남은 마디, 문턱에 못 미친 가장 가까운 후보를 "후보 미확정"으로 보여 줍니다. 음원(기본)은 기존 문턱을 유지합니다. 라이브는 마디 유사도의 화성 비중을 0.95로 높이고 에너지·음색 비중을 0.05로 낮추며 반복·AABA·블루스 문턱을 완화하고, 첫 박이 흔들리거나 템포가 바뀌는 동안 직전 안정 제안을 최대 8마디 유지하며, 수동 보정 보류를 16마디로 줄입니다. 어느 모드도 수락 없이 구조를 바꾸지 않습니다.
 
+- **Default form choice**: a fresh visit starts on **Auto find** (automatic detection). The menu keeps the 8-bar phrase as the counting form until a proposal is accepted, and a form the user picks stays chosen for the visit. The theory, literature, open-source comparison and the two-tier real-time plan are in [precision music-structure auto-detection strategy v2](music-structure-auto-detection-strategy-v2-2027-01-02.md).
+
+  **기본 구조 선택**: 새로 열면 **자동 찾기**(자동 감지)로 시작합니다. 제안을 수락하기 전까지 세는 구조는 8마디 프레이즈를 유지하고, 사용자가 직접 고른 구조는 방문 동안 유지됩니다. 이론·문헌·오픈소스 비교와 2단 실시간 설계는 [정밀 음악구조 자동 감지 전략 v2](music-structure-auto-detection-strategy-v2-2027-01-02.md)에 있습니다.
+
 - **Hardware**: uses the GPU (WebGPU) first. If that is not available, it runs on the CPU and shortens the listening window from 10 seconds to 6.
 
   **실행 장치**: GPU(WebGPU)를 먼저 쓰고, 안 되면 CPU에서 듣는 길이를 10초에서 6초로 줄여 돌립니다.

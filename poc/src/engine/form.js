@@ -34,6 +34,27 @@ export const FORMS = {
 };
 
 /**
+ * "auto" is not a form of FORMS: it keeps the counting form and lets the automatic finder propose one.
+ * "auto"는 FORMS의 구조가 아니다. 세는 구조는 그대로 두고 자동 찾기가 제안하게 한다.
+ */
+export const AUTO_FORM = "auto";
+// A fresh visit starts on automatic detection. The old preselected phrase8 is still the counting
+// form until a proposal is accepted; it is just no longer chosen for the user.
+// 처음 열면 자동 감지로 시작한다. 제안을 수락하기 전까지 세는 구조는 기존 8마디 프레이즈지만,
+// 사용자를 대신해 미리 골라 두지 않는다.
+export const DEFAULT_FORM_CHOICE = AUTO_FORM;
+
+/**
+ * Keeps a valid choice (auto, a form of FORMS, or a learned form when there is one) and returns the default otherwise.
+ * 고른 값이 auto·FORMS의 구조·(있을 때) learned면 그대로 두고, 아니면 기본값을 돌려준다.
+ */
+export function pickFormChoice(selected, { learned = false } = {}) {
+  if (selected === AUTO_FORM || Object.hasOwn(FORMS, selected)) return selected;
+  if (selected === "learned" && learned) return selected;
+  return DEFAULT_FORM_CHOICE;
+}
+
+/**
  * @param {object} form A value from FORMS.
  *   FORMS의 값
  * @param {number} bar Bar number, where 0 is the first bar of the first chorus. Negative before it.
